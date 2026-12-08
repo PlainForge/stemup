@@ -149,7 +149,7 @@ export default function InstructorPage() {
 
     return (
         <motion.div
-            className="w-full max-w-3xl mx-auto flex flex-col gap-6 px-4 py-6"
+            className="page flex flex-col gap-6 py-6"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >
@@ -177,9 +177,9 @@ export default function InstructorPage() {
 
             {/* Roles they run */}
             {tab === "roles" && (
-                <div className="flex flex-col gap-3">
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                     {roles.length === 0 ? (
-                        <p className="text-gray-400 text-sm text-center py-8">
+                        <p className="col-span-full text-gray-400 text-sm text-center py-8">
                             You don't run any roles yet. Request a new one from the Roles page, or ask a role's owner to add you.
                         </p>
                     ) : roles.map(role => {
@@ -191,7 +191,7 @@ export default function InstructorPage() {
                             <button
                                 key={role.id}
                                 onClick={() => openRole(role.id)}
-                                className="group flex items-center justify-between gap-3 px-5 py-4 rounded-2xl border border-gray-200 bg-white hover:border-gray-400 hover:shadow-sm transition-all duration-200 text-left hover:cursor-pointer"
+                                className="group h-full flex items-center justify-between gap-3 px-5 py-4 rounded-2xl border border-gray-200 bg-white hover:border-gray-400 hover:shadow-sm transition-all duration-200 text-left hover:cursor-pointer"
                             >
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-2">
@@ -220,8 +220,8 @@ export default function InstructorPage() {
                     )}
 
                     {joins.length > 0 && (
-                        <div className="flex flex-col gap-3">
-                            <h2 className={sectionTitle}>Join requests</h2>
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                            <h2 className={`${sectionTitle} col-span-full`}>Join requests</h2>
                             {joins.map(({ role, uid: personUid }) => {
                                 const person = people[personUid];
                                 const key = `${role.id}:${personUid}`;
@@ -254,9 +254,9 @@ export default function InstructorPage() {
                     )}
 
                     {toReview.length > 0 && (
-                        <div className="flex flex-col gap-3">
-                            <h2 className={sectionTitle}>Instructor requests</h2>
-                            <p className="text-xs text-gray-400 -mt-1">You own these roles, so their other instructors ask you first.</p>
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                            <h2 className={`${sectionTitle} col-span-full`}>Instructor requests</h2>
+                            <p className="col-span-full text-xs text-gray-400 -mt-1">You own these roles, so their other instructors ask you first.</p>
                             {toReview.map(req => (
                                 <motion.div key={req.id} className={card} initial={{ x: -10, opacity: 0 }} animate={{ x: 0, opacity: 1 }}>
                                     <div className="flex items-start justify-between gap-3">
@@ -281,8 +281,8 @@ export default function InstructorPage() {
                     )}
 
                     {mine.length > 0 && (
-                        <div className="flex flex-col gap-3">
-                            <h2 className={sectionTitle}>Sent by you</h2>
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                            <h2 className={`${sectionTitle} col-span-full`}>Sent by you</h2>
                             {mine.map(req => {
                                 const role = roleById.get(req.roleId ?? "");
                                 return (

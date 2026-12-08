@@ -7,9 +7,10 @@ import { firebaseAuthService } from "../lib/firebaseService";
 import { MainContext } from "../context/MainContext";
 import { useNavigate, useParams } from "react-router-dom";
 import Loading from "./Loading";
-import Button from "../components/Button";
 import ProfileImg from "../components/ProfileImg";
 import BackButton from "../components/BackButton";
+import DangerCard from "../components/DangerCard";
+import { faTrash } from "@fortawesome/free-solid-svg-icons";
 
 interface AlumniMember {
     uid: string;
@@ -97,7 +98,7 @@ export default function AlumniBatchPage() {
 
     if (!batch) {
         return (
-            <div className="w-full max-w-2xl mx-auto flex flex-col gap-4 px-4 py-6 items-center">
+            <div className="page flex flex-col gap-4 py-6 items-center">
                 <p className="text-gray-400 text-sm text-center py-8">This archive no longer exists.</p>
                 <BackButton label="Inactive Users" onClick={() => navigate("/admin?tab=inactive")} className="self-center" />
             </div>
@@ -106,7 +107,7 @@ export default function AlumniBatchPage() {
 
     return (
         <motion.div
-            className="w-full max-w-2xl mx-auto flex flex-col gap-6 px-4 py-6"
+            className="page flex flex-col gap-6 py-6"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >
@@ -119,19 +120,19 @@ export default function AlumniBatchPage() {
                 </p>
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
                 {members.length === 0 ? (
-                    <p className="text-gray-400 text-sm text-center py-8">No members in this archive.</p>
+                    <p className="col-span-full text-gray-400 text-sm text-center py-8">No members in this archive.</p>
                 ) : (
                     members.map((m, idx) => (
                         <div
                             key={m.uid}
-                            className="flex items-center justify-between px-4 py-3 rounded-xl border border-gray-100 bg-white"
+                            className="flex items-center justify-between gap-3 min-w-0 px-4 py-3 rounded-xl border border-gray-100 bg-white"
                         >
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
                                 <span className="w-6 text-center text-sm font-bold text-gray-400">{idx + 1}</span>
                                 <ProfileImg src={m.photoURL} alt={m.name} size="xxs" />
-                                <p className="font-medium">{m.name}</p>
+                                <p className="font-medium truncate">{m.name}</p>
                             </div>
                             <div className="flex gap-4 text-sm text-gray-600">
                                 <span><strong className="text-black">{m.points ?? 0}</strong> pts</span>
@@ -142,13 +143,17 @@ export default function AlumniBatchPage() {
                 )}
             </div>
 
-            <div className="bg-white rounded-2xl border border-red-100 shadow-sm p-6 mt-2">
-                <h2 className="text-sm font-semibold uppercase tracking-widest text-red-400 mb-1">Danger Zone</h2>
-                <p className="text-sm text-gray-500 mb-4">Permanently deletes this archive and all of its saved data.</p>
-                <Button onClick={handleDelete} color="red" size="sm" disabled={deleting}>
-                    {deleting ? "Deleting..." : "Delete This Archive"}
-                </Button>
-            </div>
+            <DangerCard
+                icon={faTrash}
+                eyebrow="Danger zone"
+                title="Delete this archive"
+                description="Permanently deletes this archive and all of its saved data."
+                actionLabel="Delete This Archive"
+                busyLabel="Deleting..."
+                busy={deleting}
+                onClick={handleDelete}
+                className="mt-2 max-w-3xl"
+            />
         </motion.div>
     );
 }

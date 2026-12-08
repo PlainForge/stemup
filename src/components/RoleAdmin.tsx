@@ -14,7 +14,7 @@ import Input from "./Input";
 import { Alert } from "./PhraseAlert";
 import ProfileImg from "./ProfileImg";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowRightArrowLeft, faArrowUpWideShort, faCalendar, faCalendarDays, faChevronRight, faComments, faLock, faPalette, faRotate, faTrash, faCircleCheck, faCircleDot, faClock, faFlagCheckered, faInbox, faMagnifyingGlass, faPen, faPersonRunning, faRotateLeft, faTrashCan, faTriangleExclamation, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowRightArrowLeft, faArrowUpWideShort, faCalendar, faCalendarDays, faChevronRight, faComments, faLock, faPalette, faRotate, faTrash, faCircleCheck, faCircleDot, faClock, faFlagCheckered, faInbox, faMagnifyingGlass, faPen, faPersonRunning, faRotateLeft, faTrashCan, faTriangleExclamation, faUserPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
 import PersonPicker from "./PersonPicker";
 import Dropdown from "./Dropdown";
 import DatePicker from "./DatePicker";
@@ -28,6 +28,7 @@ import ErrorMessage from "./ErrorMessage";
 import InstructorCard from "./InstructorCard";
 import { GLOBAL_ROLE_ID } from "../lib/firebaseService";
 import TaskThreadButton from "./TaskThread";
+import DangerCard from "./DangerCard";
 
 /** Today as "YYYY-MM-DD" in local time (the earliest due date for a new task) */
 function todayKey(): string {
@@ -846,14 +847,14 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
                     {/* Changes the role's other instructors asked for, for the owner (or an admin) to approve */}
                     {(toReview.length > 0 || mine.length > 0) && (
-                        <div className="flex flex-col gap-3">
-                            <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Instructor requests</h2>
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                            <h2 className="col-span-full text-sm font-semibold uppercase tracking-widest text-gray-400">Instructor requests</h2>
                             {[...toReview, ...mine].map(req => {
                                 const isMine = req.uid === user.uid;
                                 return (
                                     <motion.div
                                         key={req.id}
-                                        className="flex flex-col gap-3 bg-white border border-gray-100 rounded-2xl px-4 py-3"
+                                        className="h-full flex flex-col gap-3 bg-white border border-gray-100 rounded-2xl px-4 py-3"
                                         initial={{ x: -10, opacity: 0 }}
                                         animate={{ x: 0, opacity: 1 }}
                                     >
@@ -886,41 +887,66 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                     </motion.div>
                                 );
                             })}
-                            <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400 mt-2">Join requests</h2>
+                            <h2 className="col-span-full text-sm font-semibold uppercase tracking-widest text-gray-400 mt-2">Join requests</h2>
                         </div>
                     )}
                     {userRequested.length === 0 ? (
                         <p className="text-gray-400 text-sm text-center py-8">No pending join requests.</p>
-                    ) : userRequested.map((u) => (
+                    ) : <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">{userRequested.map((u) => (
                         <motion.div
                             key={u.uid}
                             className="flex items-center justify-between bg-white border border-gray-100 rounded-2xl px-4 py-3 gap-4"
                             initial={{ x: -10, opacity: 0 }}
                             animate={{ x: 0, opacity: 1 }}
                         >
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
                                 <ProfileImg src={u.photoURL} alt={u.name} size="xs" />
-                                <span className="font-medium">{u.name}</span>
+                                <span className="font-medium truncate">{u.name}</span>
                             </div>
                             <div className="flex gap-2 shrink-0">
                                 <Button onClick={() => acceptRequest(u.uid)} size="xsm" color="green">Accept</Button>
                                 <Button onClick={() => declineRequest(u.uid)} size="xsm" color="red">Decline</Button>
                             </div>
                         </motion.div>
-                    ))}
+                    ))}</div>}
                 </motion.div>
             )}
 
             {/* Task Creation */}
             {page.match("creation") && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-4">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4 lg:grid-cols-2 items-start">
+                    {(() => {
+                        const everyone = nonAdminMembers.map(m => m.uid as string);
+                        const allPicked = everyone.length > 0 && everyone.every(id => createTaskFor.includes(id));
+                        return (
                     <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-4">
-                        <div className="flex items-center justify-between">
-                            <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Assign to</h2>
-                            <LinkButton onClick={() => {
-                                const allUids = nonAdminMembers.map(m => m.uid as string);
-                                setCreateSetTaskFor(allUids);
-                            }}>Select all</LinkButton>
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300">
+                                    <FontAwesomeIcon icon={faUserPlus} className="text-sm" />
+                                </span>
+                                <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Assign to</h2>
+                                {/* How many are picked; pops when it changes */}
+                                <AnimatePresence mode="popLayout" initial={false}>
+                                    <motion.span
+                                        key={createTaskFor.length}
+                                        initial={{ scale: 0.6, opacity: 0 }}
+                                        animate={{ scale: 1, opacity: 1 }}
+                                        exit={{ scale: 0.6, opacity: 0 }}
+                                        transition={{ type: "spring", stiffness: 500, damping: 28 }}
+                                        className={`min-w-6 rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums ${
+                                            createTaskFor.length > 0 ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-500"
+                                        }`}
+                                    >
+                                        {createTaskFor.length}
+                                    </motion.span>
+                                </AnimatePresence>
+                            </div>
+                            {everyone.length > 0 && (
+                                allPicked
+                                    ? <LinkButton tone="danger" moreClass="text-sm" onClick={() => setCreateSetTaskFor([])}>Clear all</LinkButton>
+                                    : <LinkButton moreClass="text-sm" onClick={() => setCreateSetTaskFor(everyone)}>Select all</LinkButton>
+                            )}
                         </div>
                         <PersonPicker
                             label="Member to assign"
@@ -936,32 +962,68 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             }}
                         />
 
-                        {createTaskFor.length > 0 && (
-                            <div className="flex flex-col gap-2">
-                                <div className="flex items-center justify-between">
-                                    <p className="text-xs text-gray-400 uppercase tracking-widest">Selected</p>
-                                    <LinkButton onClick={() => setCreateSetTaskFor([])}>Clear all</LinkButton>
-                                </div>
-                                {createTaskFor.map((uid) => {
-                                    const member = membersWithData.find((m) => m.uid === uid);
-                                    if (!member) return null;
-                                    return (
-                                        <div key={uid} className="flex items-center justify-between bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl">
-                                            <div className="flex items-center gap-2">
-                                                <ProfileImg src={member.photoURL} alt={member.name} size="xxs" />
-                                                <span className="text-sm font-medium">{member.name}</span>
-                                            </div>
-                                            <LinkButton onClick={() => setCreateSetTaskFor((prev) => prev.filter((id) => id !== uid))}>
-                                                Remove
-                                            </LinkButton>
-                                        </div>
-                                    );
-                                })}
+                        {/* Who's picked: a chip each, popping in and out */}
+                        <div className="flex flex-col gap-2">
+                            <div className="flex items-center justify-between gap-3 min-h-7">
+                                <p className="text-xs text-gray-400 uppercase tracking-widest">Selected</p>
+                                <AnimatePresence initial={false}>
+                                    {createTaskFor.length > 0 && !allPicked && (
+                                        <motion.span key="clear" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }}>
+                                            <LinkButton tone="danger" moreClass="text-sm" onClick={() => setCreateSetTaskFor([])}>Clear all</LinkButton>
+                                        </motion.span>
+                                    )}
+                                </AnimatePresence>
                             </div>
-                        )}
+                            <motion.div layout className="flex flex-wrap gap-2 rounded-xl">
+                                <AnimatePresence mode="popLayout" initial={false}>
+                                    {createTaskFor.length === 0 ? (
+                                        <motion.p
+                                            key="none"
+                                            initial={{ opacity: 0 }}
+                                            animate={{ opacity: 1 }}
+                                            exit={{ opacity: 0 }}
+                                            className="w-full rounded-xl border-2 border-dashed border-gray-200 px-4 py-4 text-center text-sm text-gray-400"
+                                        >
+                                            No one yet. Pick members above, or Select all.
+                                        </motion.p>
+                                    ) : createTaskFor.map(uid => {
+                                        const member = membersWithData.find(m => m.uid === uid);
+                                        if (!member) return null;
+                                        return (
+                                            <motion.span
+                                                key={uid}
+                                                layout
+                                                initial={{ opacity: 0, scale: 0.8 }}
+                                                animate={{ opacity: 1, scale: 1 }}
+                                                exit={{ opacity: 0, scale: 0.8 }}
+                                                transition={{ type: "spring", stiffness: 500, damping: 32 }}
+                                                className="group inline-flex max-w-full items-center gap-2 rounded-full border border-blue-200 bg-blue-50 py-1 pl-1 pr-1.5 text-blue-800 dark:border-blue-500/30 dark:text-blue-100"
+                                            >
+                                                <ProfileImg src={member.photoURL} alt={member.name} size="xxs" />
+                                                <span className="min-w-0 truncate text-sm font-medium">{member.name}</span>
+                                                <motion.button
+                                                    type="button"
+                                                    onClick={() => setCreateSetTaskFor(prev => prev.filter(id => id !== uid))}
+                                                    aria-label={`Remove ${member.name}`}
+                                                    title={`Remove ${member.name}`}
+                                                    whileHover={{ rotate: 90 }}
+                                                    whileTap={{ scale: 0.85 }}
+                                                    transition={{ type: "spring", stiffness: 500, damping: 25 }}
+                                                    className="flex size-6 shrink-0 items-center justify-center rounded-full text-blue-400 cursor-pointer transition-colors hover:bg-red-500 hover:text-white focus-visible:outline-2 focus-visible:outline-blue-500"
+                                                >
+                                                    <FontAwesomeIcon icon={faXmark} className="text-xs" />
+                                                </motion.button>
+                                            </motion.span>
+                                        );
+                                    })}
+                                </AnimatePresence>
+                            </motion.div>
+                        </div>
                     </div>
+                        );
+                    })()}
 
-                    <form id="create" onSubmit={sendTask} className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
+                    <form id="create" onSubmit={sendTask} className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3 lg:sticky lg:top-24">
                         <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Task details</h2>
                         <Input type="text" name="title" placeholder="Title" required={true} autocomplete="false" size="full" />
                         <Input type="text" name="desc" placeholder="Description (optional)" required={false} autocomplete="false" size="full" />
@@ -980,8 +1042,8 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
             {/* All Tasks */}
             {page.match("tasks") && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
-                    {/* Search + Filter */}
-                    <div className="flex flex-col gap-2">
+                    {/* Search + Filter (one row on wide screens) */}
+                    <div className="grid gap-2 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_26rem] lg:items-center">
                         {/* Whose tasks: a member filter, like the invite picker */}
                         <PersonPicker
                             label="Member"
@@ -1045,7 +1107,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                 />
                             </div>
                         </div>
-                        <div className="flex gap-2 flex-wrap">
+                        <div className="flex gap-2 flex-wrap col-span-full">
                             {(["all", "submitted", "pending", "done"] as const).map((f) => (
                                 <button
                                     key={f}
@@ -1078,7 +1140,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             <p className="text-gray-400 text-sm text-center py-8">No pending submissions.</p>
                         );
                         return (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
                                 {sorted.map((submitted) => (
                                     <motion.div key={submitted.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
                                         <TaskCard tone="amber">
@@ -1119,7 +1181,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             <p className="text-gray-400 text-sm text-center py-8">No tasks to show.</p>
                         );
                         return (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
                                 {sorted.map((task) => {
                                     const submission = allSubmitted.find(s => s.id === task.id && !s.complete);
                                     const overdue = taskIsOverdue(task);
@@ -1237,8 +1299,8 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
 
             {/* Members */}
             {page.match("members") && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
-                    <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3 mb-2">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid gap-3 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+                    <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3 mb-2 lg:mb-0 lg:sticky lg:top-24">
                         <div>
                             <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Invite someone</h2>
                             <p className="text-sm text-gray-500 mt-1">They'll find the invitation on their Roles page and can accept or decline it.</p>
@@ -1258,7 +1320,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                     </div>
                     {nonAdminMembers.length === 0 ? (
                         <p className="text-gray-400 text-sm text-center py-8">No members in this role.</p>
-                    ) : nonAdminMembers.map((m) => (
+                    ) : <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3 content-start">{nonAdminMembers.map((m) => (
                         <motion.button
                             key={m.uid}
                             type="button"
@@ -1275,13 +1337,13 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             </div>
                             <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition-all duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
                         </motion.button>
-                    ))}
+                    ))}</div>}
                 </motion.div>
             )}
 
             {/* Instructors */}
             {page === "instructors" && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-4">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4 lg:grid-cols-2 items-start">
                     <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
                         <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Running this role</h2>
                         <p className="text-sm text-gray-500">Instructors here can give, edit and review tasks, accept members and set prizes. The role's owner can also rename or reset it, edit members' stats, kick members and change the rewards title; other instructors send the owner a request for those. Admins can always run every role.</p>
@@ -1341,7 +1403,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
 
             {/* Rewards */}
             {page === "rewards" && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-4">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4 lg:grid-cols-2 items-start">
                     <form onSubmit={saveRewardsTitle} className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
                         <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Rewards title</h2>
                         <p className="text-sm text-gray-500">
@@ -1394,7 +1456,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                 return (
                 <AnimatePresence mode="wait" initial={false}>
                 {!open ? (
-                    <motion.div key="config-list" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={slide} className="flex flex-col gap-3">
+                    <motion.div key="config-list" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={slide} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                         {sections.map(sec => (
                             <button
                                 key={sec.key}
@@ -1424,9 +1486,48 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                         ))}
                     </motion.div>
                 ) : (
-                    <motion.div key={`config-${open.key}`} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }} transition={slide} className="flex flex-col gap-4">
+                    // Wide screens: every config section stays listed on the left while one is open
+                    <motion.div key="config-open" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }} transition={slide} className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 lg:items-start">
+                    <nav aria-label="Config sections" className="hidden lg:flex flex-col gap-1 sticky top-24">
+                        <button
+                            type="button"
+                            onClick={() => setConfigSection(null)}
+                            className="mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold uppercase tracking-widest text-gray-400 transition-colors duration-200 hover:bg-gray-100 hover:text-gray-700 hover:cursor-pointer"
+                        >
+                            Config
+                        </button>
+                        {sections.map(sec => {
+                            const active = open.key === sec.key;
+                            return (
+                                <button
+                                    key={sec.key}
+                                    type="button"
+                                    onClick={() => setConfigSection(sec.key)}
+                                    aria-current={active ? "page" : undefined}
+                                    className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-200 hover:cursor-pointer ${
+                                        sec.danger
+                                            ? active ? "text-red-600 dark:text-red-400" : "text-red-500 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/15"
+                                            : active ? "text-blue-700 dark:text-blue-300" : "text-gray-600 hover:bg-gray-100"
+                                    }`}
+                                >
+                                    {/* The highlight slides from the old section to the new one */}
+                                    {active && (
+                                        <motion.span
+                                            layoutId="role-config-highlight"
+                                            className={`absolute inset-0 rounded-xl ${sec.danger ? "bg-red-50 dark:bg-red-500/15" : "bg-blue-50"}`}
+                                            transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                                        />
+                                    )}
+                                    <FontAwesomeIcon icon={sec.icon} className="relative w-4 shrink-0" />
+                                    <span className="relative truncate">{sec.label}</span>
+                                </button>
+                            );
+                        })}
+                    </nav>
+                    {/* Each section slides in when it opens */}
+                    <motion.div key={open.key} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }} className={`min-w-0 flex flex-col gap-4 ${open.key === "icon" ? "max-w-6xl" : "max-w-3xl"}`}>
                         <div className="flex flex-col items-start gap-3">
-                            <BackButton label="Config" onClick={() => setConfigSection(null)} />
+                            <span className="lg:hidden"><BackButton label="Config" onClick={() => setConfigSection(null)} /></span>
                             <h2 className={`text-xl font-bold ${open.danger ? "text-red-600 dark:text-red-400" : ""}`}>{open.label}</h2>
                         </div>
 
@@ -1589,11 +1690,15 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                         )}
 
                         {open.key === "delete" && isAdmin && (
-                            <div className="bg-white border border-red-100 rounded-2xl p-5 flex flex-col gap-3">
-                                <p className="text-sm text-gray-500">Permanently deletes {role.name} and all of its data, including its tasks, prizes and saved data. This can't be undone.</p>
-                                <Button onClick={deleteRole} color="red" size="sm">Delete Role</Button>
-                            </div>
+                            <DangerCard
+                                icon={faTrash}
+                                title={`Delete ${role.name}`}
+                                description="Permanently deletes this role and all of its data, including its tasks, prizes and saved data. This can't be undone."
+                                actionLabel="Delete Role"
+                                onClick={deleteRole}
+                            />
                         )}
+                    </motion.div>
                     </motion.div>
                 )}
                 </AnimatePresence>

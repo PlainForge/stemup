@@ -30,7 +30,7 @@ const dayLabel = (d: Date) => {
 };
 const timeLabel = (d: Date) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
-export default function ChatPanel({ path, canPost, closedText, canModerate = false, emptyText, placeholder = "Message...", className = "" }: {
+export default function ChatPanel({ path, canPost, closedText, canModerate = false, emptyText, placeholder = "Message...", className = "", fillScreen = false }: {
     /** The messages collection, e.g. roles/abc/messages */
     path: string;
     canPost: boolean;
@@ -42,6 +42,11 @@ export default function ChatPanel({ path, canPost, closedText, canModerate = fal
     placeholder?: string;
     /** Sizing for the whole panel, e.g. a fixed height */
     className?: string;
+    /**
+     * Grow or shrink to use the rest of the window, so the page itself never
+     * scrolls: only the messages do. Rechecked whenever the window resizes.
+     */
+    fillScreen?: boolean;
 }) {
     const context = useContext(MainContext);
     const me = context?.user?.uid ?? "";
@@ -56,6 +61,33 @@ export default function ChatPanel({ path, canPost, closedText, canModerate = fal
     const timedOut = timeoutUntil > now;
     const listRef = useRef<HTMLDivElement>(null);
     const stickToBottom = useRef(true);
+    const rootRef = useRef<HTMLDivElement>(null);
+    const [fillHeight, setFillHeight] = useState<number | null>(null);
+
+    // fillScreen: the window's height, less everything above the panel and everything
+    // below it (the note under it, the page's bottom padding, and the app's, which
+    // leaves room for the phone's tab bar)
+    useLayoutEffect(() => {
+        if (!fillScreen) return;
+        const fit = () => {
+            const el = rootRef.current;
+            const page = el?.closest(".page");
+            if (!el || !page) return;
+            const panel = el.getBoundingClientRect();
+            const top = panel.top + window.scrollY;
+            const appPadding = parseFloat(getComputedStyle(page.parentElement ?? page).paddingBottom) || 0;
+            const below = page.getBoundingClientRect().bottom - panel.bottom + appPadding;
+            setFillHeight(Math.max(320, Math.floor(window.innerHeight - top - below) - 1));
+        };
+        fit();
+        // Again once the tab's slide-in has finished moving it
+        const settle = window.setTimeout(fit, 400);
+        window.addEventListener("resize", fit);
+        return () => {
+            window.clearTimeout(settle);
+            window.removeEventListener("resize", fit);
+        };
+    }, [fillScreen]);
 
     useEffect(() => {
         setMessages(null);
@@ -137,7 +169,11 @@ export default function ChatPanel({ path, canPost, closedText, canModerate = fal
     };
 
     return (
-        <div className={`flex flex-col min-h-0 bg-white border border-gray-100 rounded-2xl overflow-hidden ${className}`}>
+        <div
+            ref={rootRef}
+            style={fillScreen && fillHeight !== null ? { height: fillHeight } : undefined}
+            className={`flex flex-col min-h-0 bg-white border border-gray-100 rounded-2xl overflow-hidden ${className}`}
+        >
             <div ref={listRef} onScroll={onScroll} className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-4 flex flex-col">
                 {shown === null ? (
                     <p className="m-auto text-sm text-gray-400">Loading messages...</p>

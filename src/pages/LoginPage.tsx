@@ -20,6 +20,11 @@ export default function LoginPage() {
         }
     })
 
+    // Back from a Google or Apple sign-in that went by redirect (home screen app): finish it
+    useEffect(() => {
+        firebaseAuthService.finishRedirectSignIn().catch(err => setPhrase(oauthErrorMessage(err)));
+    }, []);
+
     // Google / Apple Login/Register
     const handleOAuthLogin = async (signIn: () => Promise<void>) => {
         try {

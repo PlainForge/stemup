@@ -115,14 +115,14 @@ export default function InactiveUsers() {
 
     return (
         <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2">
-                <p className="text-sm text-gray-500">
+            <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                <p className="col-span-full text-sm text-gray-500">
                     Users who aren't on the global leaderboard: removed one at a time, or archived by a semester reset. Restore puts them back on it.
                 </p>
                 {loadingRows ? (
-                    <p className="text-gray-400 text-sm text-center py-8">Loading...</p>
+                    <p className="col-span-full text-gray-400 text-sm text-center py-8">Loading...</p>
                 ) : rows.length === 0 ? (
-                    <p className="text-gray-400 text-sm text-center py-8">No inactive users.</p>
+                    <p className="col-span-full text-gray-400 text-sm text-center py-8">No inactive users.</p>
                 ) : rows.map(row => (
                     <div
                         key={`${row.source}-${row.uid}`}
@@ -152,10 +152,10 @@ export default function InactiveUsers() {
                 ))}
             </div>
 
-            <div className="flex flex-col gap-3">
-                <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Archived semesters</h2>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <h2 className="col-span-full text-sm font-semibold uppercase tracking-widest text-gray-400">Archived semesters</h2>
                 {batches.length === 0 ? (
-                    <p className="text-gray-400 text-sm">No archives yet. Archives are created from the Semester Reset tool in Settings.</p>
+                    <p className="col-span-full text-gray-400 text-sm">No archives yet. Archives are created from the Semester Reset tool in Settings.</p>
                 ) : batches.map(batch => (
                     <button
                         key={batch.id}

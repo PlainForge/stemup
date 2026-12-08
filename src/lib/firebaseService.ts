@@ -1,5 +1,5 @@
-import { createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, GoogleAuthProvider, linkWithCredential, OAuthProvider, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, sendEmailVerification, sendPasswordResetEmail, signInWithCredential, verifyBeforeUpdateEmail, signInWithEmailAndPassword, signInWithPopup, type User } from "firebase/auth";
-import { auth, db, functions, storage } from "./firebase";
+import { createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, GoogleAuthProvider, linkWithCredential, OAuthProvider, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, sendEmailVerification, sendPasswordResetEmail, signInWithCredential, verifyBeforeUpdateEmail, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, type User, type UserCredential } from "firebase/auth";
+import { auth, db, functions, IS_HOME_SCREEN_APP, storage } from "./firebase";
 import { httpsCallable } from "firebase/functions";
 import { arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, query, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
@@ -149,6 +149,42 @@ async function linkPending(user: User) {
         await linkWithCredential(user, pending);
     } catch (err) {
         console.warn("Account link skipped:", err);
+    }
+}
+
+/** The redirect sign-in's result, once asked for (see finishRedirectSignIn). */
+let redirectResult: Promise<boolean> | null = null;
+
+/** After a Google sign-in: links any held account and sets up their profile. */
+async function finishGoogle(userCred: UserCredential) {
+    const user = userCred.user;
+    await linkPending(user);
+    // Google's default is a 96px thumbnail; ask for a high-res copy to store
+    const photoOverride = user.photoURL
+        ? user.photoURL.replace(/=s\d+-c/, "=s400-c").replace(/=s\d+$/, "=s400")
+        : undefined;
+    await provisionOAuthUser(user, photoOverride);
+}
+
+/** After an Apple sign-in: links any held account and sets up their profile with Apple's name. */
+async function finishApple(userCred: UserCredential) {
+    await linkPending(userCred.user);
+    // Firebase copies Apple's name onto the user just after sign-in; re-read to pick it up
+    await userCred.user.reload().catch(() => {});
+    const user = auth.currentUser ?? userCred.user;
+    const appleName = user.displayName?.trim();
+
+    // Apple shares the name only the first time an Apple ID signs in, and
+    // users can hide their email behind a relay address, so fall back to something readable
+    const name = appleName
+        || (user.email && !user.email.includes("privaterelay.appleid.com") ? user.email.split("@")[0] : APPLE_FALLBACK_NAME);
+    await provisionOAuthUser(user, undefined, name);
+
+    // Profiles created before the name came through got the placeholder; fix them up
+    if (appleName) {
+        const userRef = doc(db, "users", user.uid);
+        const snap = await getDoc(userRef);
+        if (snap.data()?.name === APPLE_FALLBACK_NAME) await updateDoc(userRef, { name: cleanName(appleName) });
     }
 }
 
@@ -344,6 +380,10 @@ export const firebaseAuthService = {
                 const idToken = result.credential?.idToken;
                 if (!idToken) throw new Error("No ID token returned from Google Sign-In");
                 userCred = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+            } else if (IS_HOME_SCREEN_APP) {
+                // Leaves the page; finishRedirectSignIn picks it up when they come back
+                await signInWithRedirect(auth, new GoogleAuthProvider());
+                return;
             } else {
                 userCred = await signInWithPopup(auth, new GoogleAuthProvider());
             }
@@ -351,44 +391,49 @@ export const firebaseAuthService = {
             rememberForLinking(err, GoogleAuthProvider.credentialFromError);
             throw err;
         }
-        const user = userCred.user;
-        await linkPending(user);
-        // Google's default is a 96px thumbnail; ask for a high-res copy to store
-        const photoOverride = user.photoURL
-            ? user.photoURL.replace(/=s\d+-c/, "=s400-c").replace(/=s\d+$/, "=s400")
-            : undefined;
-        await provisionOAuthUser(user, photoOverride);
+        await finishGoogle(userCred);
     },
 
-    /** Sign in with Apple uses a popup, so it's offered on the website only (not inside the Capacitor WebView). */
+    /** Sign in with Apple uses a popup (a redirect from a home screen app), so it's offered on the website only (not inside the Capacitor WebView). */
     appleSupported: !Capacitor.isNativePlatform(),
 
     async signInWithApple() {
         let userCred;
         try {
+            if (IS_HOME_SCREEN_APP) {
+                // Leaves the page; finishRedirectSignIn picks it up when they come back
+                await signInWithRedirect(auth, appleProvider());
+                return;
+            }
             userCred = await signInWithPopup(auth, appleProvider());
         } catch (err) {
             rememberForLinking(err, OAuthProvider.credentialFromError);
             throw err;
         }
-        await linkPending(userCred.user);
-        // Firebase copies Apple's name onto the user just after sign-in; re-read to pick it up
-        await userCred.user.reload().catch(() => {});
-        const user = auth.currentUser ?? userCred.user;
-        const appleName = user.displayName?.trim();
+        await finishApple(userCred);
+    },
 
-        // Apple shares the name only the first time an Apple ID signs in, and
-        // users can hide their email behind a relay address, so fall back to something readable
-        const name = appleName
-            || (user.email && !user.email.includes("privaterelay.appleid.com") ? user.email.split("@")[0] : APPLE_FALLBACK_NAME);
-        await provisionOAuthUser(user, undefined, name);
-
-        // Profiles created before the name came through got the placeholder; fix them up
-        if (appleName) {
-            const userRef = doc(db, "users", user.uid);
-            const snap = await getDoc(userRef);
-            if (snap.data()?.name === APPLE_FALLBACK_NAME) await updateDoc(userRef, { name: cleanName(appleName) });
-        }
+    /**
+     * Finishes a Google or Apple sign-in that went by redirect (from a home screen
+     * app), once they're back on the page: sets up their profile like a popup
+     * sign-in does. Runs once per page load; resolves false when there was none.
+     */
+    finishRedirectSignIn(): Promise<boolean> {
+        redirectResult ??= (async () => {
+            if (!IS_HOME_SCREEN_APP) return false;
+            let userCred: UserCredential | null;
+            try {
+                userCred = await getRedirectResult(auth);
+            } catch (err) {
+                rememberForLinking(err, e => GoogleAuthProvider.credentialFromError(e) ?? OAuthProvider.credentialFromError(e));
+                throw err;
+            }
+            if (!userCred) return false;
+            if (userCred.providerId === "apple.com") await finishApple(userCred);
+            else await finishGoogle(userCred);
+            return true;
+        })();
+        return redirectResult;
     },
 
     async setAccountInformation(name: string | undefined, file: File | null, user: User, userData: UserData) {
@@ -782,8 +827,12 @@ export function oauthErrorMessage(err: unknown): string {
     switch (err.code) {
         case "auth/popup-closed-by-user":
         case "auth/cancelled-popup-request":
+        case "auth/redirect-cancelled-by-user":
         case "auth/user-cancelled":
             return "";
+        case "auth/unauthorized-domain":
+            console.error("Sign-in error:", err);
+            return "Sign-in isn't set up for this address yet. Please try again from the website, or use your email.";
         case "auth/popup-blocked":
             return "Your browser blocked the sign-in popup. Allow popups for this site and try again.";
         case "auth/account-exists-with-different-credential": {

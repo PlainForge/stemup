@@ -136,7 +136,7 @@ export default function TasksPage() {
     const filtersOn = roleFilter !== "all" || byFilter !== "all" || month !== "all" || dueFilter !== "any" || !!q;
 
     return (
-        <motion.div className="w-full max-w-3xl mx-auto flex flex-col gap-5 px-4 py-6" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+        <motion.div className="page flex flex-col gap-5 py-6" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <div>
                 <h1 className="text-2xl font-bold">Your Tasks</h1>
                 <p className="text-sm text-gray-500 mt-0.5">Everything you've been given, across all your roles.</p>
@@ -145,9 +145,12 @@ export default function TasksPage() {
             {isAdmin ? (
                 <p className="text-gray-400 text-sm text-center py-8">Admins run roles rather than take part, so they aren't given tasks.</p>
             ) : (
-                <>
+                // Wide screens: the filters in a column on the left (it stays put), the tasks filling the rest
+                <div className="grid gap-5 lg:gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+                    <div className="flex flex-col gap-3 lg:sticky lg:top-24">
                     {/* To do / Completed / All */}
-                    <div className="grid grid-cols-3 gap-2 rounded-2xl bg-gray-100 p-1">
+                    {/* Each tab is as wide as its label, so the highlight always wraps the whole text */}
+                    <div className="flex gap-1 rounded-2xl bg-gray-100 p-1">
                         {([
                             { key: "todo", label: "To Do", count: todoCount },
                             { key: "completed", label: "Completed", count: doneCount },
@@ -157,12 +160,21 @@ export default function TasksPage() {
                                 key={v.key}
                                 type="button"
                                 onClick={() => setView(v.key)}
-                                className={`flex items-center justify-center gap-2 rounded-xl py-2 text-sm font-semibold transition-all hover:cursor-pointer ${
-                                    view === v.key ? "bg-white shadow-sm text-gray-900" : "text-gray-500 hover:text-gray-800"
+                                aria-pressed={view === v.key}
+                                className={`relative flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-colors duration-200 hover:cursor-pointer ${
+                                    view === v.key ? "text-gray-900" : "text-gray-500 hover:text-gray-800"
                                 }`}
                             >
-                                {v.label}
-                                <span className={`min-w-5 rounded-full px-1.5 text-xs ${view === v.key ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-600"}`}>{v.count}</span>
+                                {/* The highlight slides from the old tab to the new one */}
+                                {view === v.key && (
+                                    <motion.span
+                                        layoutId="tasks-view-highlight"
+                                        className="absolute inset-0 rounded-xl bg-white shadow-sm"
+                                        transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                                    />
+                                )}
+                                <span className="relative">{v.label}</span>
+                                <span className={`relative min-w-5 rounded-full px-1.5 text-xs transition-colors duration-200 ${view === v.key ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-600"}`}>{v.count}</span>
                             </button>
                         ))}
                     </div>
@@ -185,7 +197,7 @@ export default function TasksPage() {
                                 </button>
                             )}
                         </label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
                             <Dropdown
                                 label="Role"
                                 fullWidth
@@ -241,7 +253,7 @@ export default function TasksPage() {
                                     </button>
                                 )}
                             </p>
-                            <div className="w-48">
+                            <div className="w-48 lg:w-40">
                                 <Dropdown
                                     label="Sort"
                                     fullWidth
@@ -259,7 +271,9 @@ export default function TasksPage() {
                             </div>
                         </div>
                     </div>
+                    </div>
 
+                    <div className="min-w-0">
                     {tasks === null ? (
                         <p className="text-gray-400 text-sm text-center py-8">Loading tasks...</p>
                     ) : shown.length === 0 ? (
@@ -267,7 +281,7 @@ export default function TasksPage() {
                             {mine.length === 0 ? "You haven't been given any tasks yet." : filtersOn ? "No tasks match these filters." : view === "todo" ? "You're all caught up!" : "Nothing here yet."}
                         </p>
                     ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3">
                             {shown.map(task => {
                                 const role = roleById.get(task.roleId);
                                 const isSubmitted = submittedIds.has(task.id);
@@ -301,7 +315,8 @@ export default function TasksPage() {
                             })}
                         </div>
                     )}
-                </>
+                    </div>
+                </div>
             )}
         </motion.div>
     );

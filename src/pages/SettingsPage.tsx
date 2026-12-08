@@ -14,7 +14,7 @@ import ProfileImg from "../components/ProfileImg";
 import Input from "../components/Input";
 import SemesterResetModal from "../components/SemesterResetModal";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBell, faBug, faCheck, faChevronRight, faCopy, faCircleHalfStroke, faSliders, faUser, faUserGear, faUserShield, faMoon, faRightFromBracket, faSun, faWrench } from "@fortawesome/free-solid-svg-icons";
+import { faBell, faBug, faCheck, faChevronRight, faCopy, faCircleHalfStroke, faSliders, faUser, faUserGear, faUserShield, faMoon, faRightFromBracket, faSun, faWrench, faUserMinus, faTrash, faRotate } from "@fortawesome/free-solid-svg-icons";
 import Dropdown from "../components/Dropdown";
 import type { ThemeMode } from "../context/MainProvider";
 import { NOTIFICATION_TYPES, type StemRequest } from "../myDataTypes";
@@ -23,6 +23,7 @@ import { BLOCKED_NAME_MESSAGE, isProfaneName } from "../lib/nameFilter";
 import { ABOUT_ME_MAX_CHARS, ABOUT_ME_MAX_WORDS, aboutMeProblem, countWords, tidyAboutMe } from "../lib/aboutMe";
 import { AccessBadge } from "./AdminPage";
 import BackButton from "../components/BackButton";
+import DangerCard from "../components/DangerCard";
 
 /** A gray inset row with a title, a hint under it, and an on/off switch. */
 function SwitchRow({ label, hint, checked, onChange, disabled = false }: {
@@ -297,7 +298,7 @@ export default function Settings() {
 
     return (
         <motion.div
-            className="w-full max-w-2xl mx-auto px-4 py-8"
+            className="page py-8"
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
         >
@@ -317,7 +318,7 @@ export default function Settings() {
                     </div>
 
                     {/* One button per group of settings; each opens its own page */}
-                    <div className="flex flex-col gap-3">
+                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                         {SETTINGS_SECTIONS.map(sec => (
                             <button
                                 key={sec.key}
@@ -338,11 +339,45 @@ export default function Settings() {
                     </div>
                 </>
             ) : (
+            // Wide screens: every section stays listed on the left while one is open
+            <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 lg:items-start">
+                <nav aria-label="Settings sections" className="hidden lg:flex flex-col gap-1 sticky top-24">
+                    <h1 className="text-2xl font-bold mb-3 px-3">Settings</h1>
+                    {SETTINGS_SECTIONS.map(sec => (
+                        <button
+                            key={sec.key}
+                            type="button"
+                            onClick={() => navigate(`/settings/${sec.key}`)}
+                            aria-current={tab === sec.key ? "page" : undefined}
+                            className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-200 hover:cursor-pointer ${
+                                tab === sec.key ? "text-blue-700 dark:text-blue-300" : "text-gray-600 hover:bg-gray-100"
+                            }`}
+                        >
+                            {/* The highlight slides from the old section to the new one */}
+                            {tab === sec.key && (
+                                <motion.span
+                                    layoutId="settings-section-highlight"
+                                    className="absolute inset-0 rounded-xl bg-blue-50"
+                                    transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                                />
+                            )}
+                            <FontAwesomeIcon icon={sec.icon} className="relative w-4 shrink-0" />
+                            <span className="relative">{sec.label}</span>
+                        </button>
+                    ))}
+                </nav>
+            {/* Each section slides in when it opens */}
+            <motion.div
+                key={tab}
+                className="min-w-0 max-w-4xl"
+                initial={{ opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+            >
                 <div className="mb-6 flex flex-col items-start gap-4">
-                    <BackButton label="Settings" onClick={() => navigate("/settings")} />
+                    <span className="lg:hidden"><BackButton label="Settings" onClick={() => navigate("/settings")} /></span>
                     <h1 className="text-2xl font-bold">{SETTINGS_SECTIONS.find(x => x.key === tab)?.label}</h1>
                 </div>
-            )}
 
             <div className="flex flex-col gap-4">
 
@@ -523,17 +558,15 @@ export default function Settings() {
 
                         {/* Stepping back to User, with a warning first */}
                         {access === "instructor" && (
-                            <div className="flex flex-col gap-3 bg-red-50 border border-red-100 px-4 py-3 rounded-xl dark:bg-red-500/10 dark:border-red-500/30">
-                                <div>
-                                    <p className="text-sm font-medium text-red-600 dark:text-red-400">Leave Instructor mode</p>
-                                    <p className="text-xs text-gray-500 mt-0.5">Go back to being a User. You'll stop running your roles, and only an admin can make you an Instructor again.</p>
-                                </div>
-                                <div>
-                                    <Button onClick={leaveInstructor} color="red" size="sm" type="button" disabled={leaving}>
-                                        {leaving ? "Leaving..." : "Leave Instructor Mode"}
-                                    </Button>
-                                </div>
-                            </div>
+                            <DangerCard
+                                icon={faUserMinus}
+                                title="Leave Instructor mode"
+                                description="Go back to being a User. You'll stop running your roles, and only an admin can make you an Instructor again."
+                                actionLabel="Leave Instructor Mode"
+                                busyLabel="Leaving..."
+                                busy={leaving}
+                                onClick={leaveInstructor}
+                            />
                         )}
 
                         {access === "user" && (instructorRequest ? (
@@ -653,31 +686,39 @@ export default function Settings() {
                 </div>
 
                 {/* Danger zone */}
-                <div className="bg-white rounded-2xl border border-red-100 shadow-sm p-6 mt-2">
-                    <h2 className="text-sm font-semibold uppercase tracking-widest text-red-400 mb-1">Danger Zone</h2>
-                    <p className="text-sm text-gray-500 mb-4">Once you delete your account, there is no going back.</p>
-                    <Button onClick={deleteAccount} color="red" size="sm" disabled={deleting}>
-                        {deleting ? "Deleting..." : "Delete My Account"}
-                    </Button>
-                </div>
+                <DangerCard
+                    icon={faTrash}
+                    eyebrow="Danger zone"
+                    title="Delete your account"
+                    description="Your profile, points and tasks are removed for good. There's no going back."
+                    actionLabel="Delete My Account"
+                    busyLabel="Deleting..."
+                    busy={deleting}
+                    onClick={deleteAccount}
+                    className="mt-2"
+                />
 
                 {/* Admin: Semester reset */}
                 {isAdmin && (
-                    <div className="bg-white rounded-2xl border border-red-100 shadow-sm p-6">
-                        <h2 className="text-sm font-semibold uppercase tracking-widest text-red-400 mb-1">Semester Reset</h2>
-                        <p className="text-sm text-gray-500 mb-4">
+                    <DangerCard
+                        icon={faRotate}
+                        eyebrow="Admin"
+                        title="Semester reset"
+                        description={<>
                             Remove old roles to get ready for a new semester. Users whose only roles are removed will be
                             permanently deleted along with their tasks; everyone else keeps their account, with points
                             and completed tasks reset to 0.
-                        </p>
-                        <Button onClick={() => setShowResetModal(true)} color="red" size="sm">
-                            Reset for New Semester
-                        </Button>
-                    </div>
+                        </>}
+                        actionLabel="Reset for New Semester"
+                        onClick={() => setShowResetModal(true)}
+                    />
                 )}
                 </>)}
 
             </div>
+            </motion.div>
+            </div>
+            )}
 
             <SemesterResetModal open={showResetModal} onClose={() => setShowResetModal(false)} />
         </motion.div>

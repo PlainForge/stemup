@@ -44,7 +44,7 @@ export default function AdminRolePage({ mode = "admin" }: { mode?: "admin" | "in
     // Instructors only run the roles they've been added to
     if (role === null || (mode === "instructor" && !canManageRole(role, user.uid, admins, instructors))) {
         return (
-            <div className="w-full max-w-2xl mx-auto flex flex-col gap-4 px-4 py-6 items-center">
+            <div className="page flex flex-col gap-4 py-6 items-center">
                 <p className="text-gray-400 text-sm text-center py-8">
                     {role === null ? "This role no longer exists." : "You don't run this role any more."}
                 </p>
@@ -57,7 +57,7 @@ export default function AdminRolePage({ mode = "admin" }: { mode?: "admin" | "in
 
     return (
         <motion.div
-            className="w-full max-w-3xl mx-auto flex flex-col gap-4 px-4 pb-10"
+            className="page flex flex-col gap-4 pb-10"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >

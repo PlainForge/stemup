@@ -63,7 +63,7 @@ export default function UserPage() {
 
     if (person === null) {
         return (
-            <div className="w-full max-w-2xl mx-auto flex flex-col gap-4 px-4 py-6">
+            <div className="page flex flex-col gap-4 py-6">
                 {back}
                 <p className="text-gray-400 text-sm text-center py-8">This account no longer exists.</p>
             </div>
@@ -132,12 +132,15 @@ export default function UserPage() {
 
     return (
         <motion.div
-            className="w-full max-w-2xl mx-auto flex flex-col gap-4 px-4 py-6"
+            className="page flex flex-col gap-4 py-6"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >
             {back}
 
+            {/* Wide screens: who they are on the left (it stays put), their roles on the right */}
+            <div className="grid gap-4 lg:gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+            <div className="flex flex-col gap-4 lg:sticky lg:top-24">
             {/* Who they are */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="h-20 bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600" />
@@ -164,7 +167,9 @@ export default function UserPage() {
                     ))}
                 </div>
             )}
+            </div>
 
+            <div className="min-w-0 flex flex-col gap-4">
             {level === "admin" ? (
                 <div className={card}>
                     <p className="text-sm text-gray-500">{name} is an admin, so they're in every role automatically.</p>
@@ -177,7 +182,7 @@ export default function UserPage() {
                             {instructing.length === 0 ? (
                                 <p className="text-sm text-gray-400">Not running any roles yet.</p>
                             ) : (
-                                <div className="flex flex-col gap-2">{instructing.map(roleRow)}</div>
+                                <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">{instructing.map(roleRow)}</div>
                             )}
                         </div>
                     )}
@@ -186,7 +191,7 @@ export default function UserPage() {
                         {memberOf.length === 0 ? (
                             <p className="text-sm text-gray-400">Not in any {level === "instructor" ? "other " : ""}roles yet.</p>
                         ) : (
-                            <div className="flex flex-col gap-2">{memberOf.map(roleRow)}</div>
+                            <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">{memberOf.map(roleRow)}</div>
                         )}
                         {memberOf.some(viewerRuns) && (
                             <p className="text-xs text-gray-400 mt-3">Open a role you run to edit their points, tasks and membership there.</p>
@@ -194,6 +199,8 @@ export default function UserPage() {
                     </div>
                 </>
             )}
+            </div>
+            </div>
         </motion.div>
     );
 }

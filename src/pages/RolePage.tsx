@@ -9,7 +9,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Loading from "./Loading";
 import { MainContext } from "../context/MainContext";
 import Button from "../components/Button";
-import ProfileButton from "../components/ProfileButton";
+import Leaderboard from "../components/Leaderboard";
 import ProfileImg from "../components/ProfileImg";
 import MedalIcon from "../components/MedalIcon";
 import { useSlidingIndicator } from "../lib/useSlidingIndicator";
@@ -287,7 +287,7 @@ export default function RolePage() {
     const hasNewTasks = !isStaff && userTasks.some(t => !t.complete && !seenTaskIds.has(t.id) && !submittedTasks.some(s => s.id === t.id));
 
     return (
-        <div className="w-full max-w-3xl mx-auto flex flex-col gap-4 px-4 pb-10">
+        <div className="page flex flex-col gap-4 pb-10">
             {/* Breadcrumb / back nav */}
             <div className="flex items-center justify-between pt-1">
                 <BackButton label="Roles" onClick={() => navigate("/roles")} />
@@ -425,101 +425,14 @@ export default function RolePage() {
                     animate={{ opacity: 1, y: 0 }}
                     className="flex flex-col gap-2"
                 >
-                    {leaders.length === 0 && <p className="text-gray-400 text-sm text-center py-8">No members yet.</p>}
-
-                    {/* Podium for top 3 (only people who've earned a point or finished a task) */}
-                    {(() => {
-                        const top = board.podium;
-                        if (leaders.length === 0) return null;
-
-                        const podiumOrder = [top[1], top[0], top[2]]; // 2nd, 1st, 3rd
-                        const podiumConfig = [
-                            { rank: 2, barH: "h-16", avatarSize: "sm", textSize: "text-sm", mt: "mt-8", avatarClass: "size-24" },
-                            { rank: 1, barH: "h-24", avatarSize: "md", textSize: "text-base", mt: "mt-0", avatarClass: "size-34" },
-                            { rank: 3, barH: "h-10", avatarSize: "xs", textSize: "text-xs", mt: "mt-14", avatarClass: "size-14" },
-                        ];
-
-                        return (
-                            <div className="flex items-end justify-center gap-2 sm:gap-4 mb-4 px-2">
-                                {podiumOrder.map((u, idx) => {
-                                    const cfg = podiumConfig[idx];
-                                    if (!u) return (
-                                        <motion.div
-                                            key={`ghost-${idx}`}
-                                            className={`flex-1 flex flex-col items-center gap-1 ${cfg.mt}`}
-                                            initial={{ opacity: 0, y: 20 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ delay: idx * 0.05 }}
-                                        >
-                                            <span className="text-lg opacity-0"><MedalIcon rank={cfg.rank - 1} /></span>
-                                            <div className={`${cfg.avatarClass} shrink-0 aspect-square rounded-full bg-gray-100 border-2 border-dashed border-gray-300`} />
-                                            <p className={`font-semibold text-center ${cfg.textSize} text-gray-300`}>—</p>
-                                            <p className={`${cfg.textSize} text-gray-200`}>— pts</p>
-                                            <div className={`w-full ${cfg.barH} rounded-t-xl flex items-center justify-center bg-gray-50 border-2 border-dashed border-gray-200`}>
-                                                <span className="font-bold text-gray-300 text-sm">{cfg.rank}</span>
-                                            </div>
-                                        </motion.div>
-                                    );
-                                    const isMe = u.id === user.uid;
-                                    return (
-                                        <motion.div
-                                            key={u.id}
-                                            className={`group flex-1 flex flex-col items-center gap-1 cursor-pointer select-none ${cfg.mt}`}
-                                            initial={{ opacity: 0, y: 20 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ delay: idx * 0.05 }}
-                                            onClick={() => context?.setShowAccount(u)}
-                                        >
-                                            <span className="text-lg"><MedalIcon rank={cfg.rank - 1} /></span>
-                                            <motion.div
-                                                className="flex flex-col items-center gap-1"
-                                                whileHover={{ scale: 1.05 }}
-                                            >
-                                            <ProfileImg src={u.photoURL} alt={u.name} size={cfg.avatarSize} />
-                                            <p className={`font-semibold text-center truncate w-full ${cfg.textSize}`}>{u.name}</p>
-                                            </motion.div>
-                                            <p className={`text-gray-500 ${cfg.textSize} pointer-events-none`}><strong className="text-black">{u.points}</strong> pts</p>
-                                            <div className={`w-full ${cfg.barH} rounded-t-xl flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-0.5 ${
-                                                cfg.rank === 1
-                                                    ? isMe ? "bg-yellow-200 border-2 border-yellow-400" : "bg-yellow-100 border-2 border-yellow-300"
-                                                    : cfg.rank === 2
-                                                    ? isMe ? "bg-gray-200 border-2 border-gray-400" : "bg-gray-100 border-2 border-gray-200"
-                                                    : isMe ? "bg-orange-200 border-2 border-orange-400" : "bg-orange-50 border-2 border-orange-200"
-                                            }`}>
-                                                <span className="font-bold text-gray-500 text-sm">{cfg.rank}</span>
-                                            </div>
-                                        </motion.div>
-                                    );
-                                })}
-                            </div>
-                        );
-                    })()}
-
-                    {/* Rest of the list (4th+) */}
-                    {board.rest.map((u, idx) => {
-                        const rank = idx + 4;
-                        return (
-                            <div
-                                key={u.id}
-                                // The whole row opens their profile, same as clicking the name
-                                onClick={() => context?.setShowAccount(u)}
-                                className={`flex items-center justify-between px-4 py-3 rounded-xl border transition-all hover:cursor-pointer hover:shadow-sm ${
-                                    u.id === user.uid
-                                        ? "bg-blue-50 border-blue-200 hover:border-blue-300"
-                                        : "bg-white border-gray-100 hover:border-gray-300"
-                                }`}
-                            >
-                                <div className="flex items-center gap-3">
-                                    <span className="w-6 text-sm font-bold text-center text-gray-400">{rank}</span>
-                                    <ProfileButton user={u} size="xxs" />
-                                </div>
-                                <div className="flex gap-4 text-sm text-gray-600">
-                                    <span><strong className="text-black">{u.points}</strong> pts</span>
-                                    <span className="hidden sm:inline"><strong className="text-black">{u.taskCompleted}</strong> tasks</span>
-                                </div>
-                            </div>
-                        );
-                    })}
+                    <Leaderboard
+                        podium={board.podium}
+                        rest={board.rest}
+                        isMe={u => u.id === user.uid}
+                        keyOf={u => u.id ?? u.uid}
+                        onOpen={u => context?.setShowAccount(u)}
+                        emptyText="No members yet."
+                    />
                 </motion.div>
             )}
 
@@ -531,21 +444,23 @@ export default function RolePage() {
                     className="flex flex-col gap-3"
                 >
                     <h2 className="text-lg font-semibold">{role.rewardsTitle?.trim() || `${currentMonth} Rewards`}</h2>
+                    <div className="grid gap-3 md:grid-cols-3">
                     {["First", "Second", "Third"].map((label, idx) => {
                         const winner = board.podium[idx];
                         return (
-                            <div key={label} className="flex items-center justify-between bg-white border border-gray-100 rounded-xl px-5 py-4">
-                                <div className="flex items-center gap-3">
+                            <div key={label} className="flex md:flex-col items-center md:items-start justify-between gap-3 bg-white border border-gray-100 rounded-xl px-5 py-4">
+                                <div className="flex items-center gap-3 min-w-0">
                                     <span className="text-2xl"><MedalIcon rank={idx} /></span>
-                                    <div>
+                                    <div className="min-w-0">
                                         <p className="font-semibold">{label} Place</p>
-                                        <p className="text-sm text-gray-500">{winner ? winner.name : "No user yet"}</p>
+                                        <p className="text-sm text-gray-500 truncate">{winner ? winner.name : "No user yet"}</p>
                                     </div>
                                 </div>
-                                <p className="text-sm font-medium text-gray-700">{rewards[idx] ?? "No reward set"}</p>
+                                <p className="text-sm font-medium text-gray-700 text-right md:text-left break-words">{rewards[idx] ?? "No reward set"}</p>
                             </div>
                         );
                     })}
+                    </div>
                 </motion.div>
             )}
 
@@ -554,10 +469,10 @@ export default function RolePage() {
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="flex flex-col gap-4"
+                    className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3 items-start"
                 >
                     {savedData.length === 0 ? (
-                        <p className="text-gray-400 text-sm text-center py-8">Nothing saved yet. Each time this role is reset, its leaderboard is saved here.</p>
+                        <p className="md:col-span-full text-gray-400 text-sm text-center py-8">Nothing saved yet. Each time this role is reset, its leaderboard is saved here.</p>
                     ) : savedData.map(save => (
                         <div key={save.id} className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
                             <div>
@@ -596,8 +511,8 @@ export default function RolePage() {
                 >
                     <h2 className="text-lg font-semibold">Your Tasks</h2>
                     {/* Search, month and sort (the same controls as the instructor's Tasks tab) */}
-                    <div className="flex flex-col gap-2">
-                        <label className="flex items-center gap-2.5 rounded-xl border border-gray-200 px-3 py-2 transition-colors hover:border-gray-400 focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-500/10">
+                    <div className="flex flex-col lg:flex-row lg:items-center gap-2">
+                        <label className="flex flex-1 items-center gap-2.5 rounded-xl border border-gray-200 px-3 py-2 transition-colors hover:border-gray-400 focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-500/10">
                             <FontAwesomeIcon icon={faMagnifyingGlass} className="text-xs text-gray-400" />
                             <input
                                 type="text"
@@ -618,7 +533,7 @@ export default function RolePage() {
                                 </button>
                             )}
                         </label>
-                        <div className="flex flex-col min-[420px]:flex-row gap-2">
+                        <div className="flex flex-col min-[420px]:flex-row gap-2 lg:w-[26rem] lg:shrink-0">
                             <div className="flex-1 min-w-0">
                                 <Dropdown
                                     label="Month"
@@ -648,7 +563,7 @@ export default function RolePage() {
                                 />
                             </div>
                         </div>
-                        <div className="flex gap-2 flex-wrap">
+                        <div className="flex gap-2 flex-wrap lg:shrink-0">
                             {([
                                 { key: "all", label: "All" },
                                 { key: "incomplete", label: "Not Completed" },
@@ -696,7 +611,7 @@ export default function RolePage() {
                             <p className="text-gray-400 text-sm py-8 text-center">No tasks assigned to you yet.</p>
                         );
                         return (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
                                 {sorted.map((task) => {
                                     const isSubmitted = submittedTasks.some(s => s.id === task.id);
                                     return (
@@ -724,7 +639,8 @@ export default function RolePage() {
                         path={roleChatPath(role.id)}
                         canPost
                         canModerate={canManage}
-                        className="h-[65vh] min-h-80"
+                        className="h-[calc(100dvh-24rem)]"
+                        fillScreen
                         placeholder={`Message ${role.name}...`}
                         emptyText={`No messages yet. Everyone in ${role.name} can read and write here.`}
                     />
@@ -742,7 +658,7 @@ export default function RolePage() {
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -24 }}
                     transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-                    className="flex flex-col gap-3"
+                    className="grid gap-3 md:grid-cols-2"
                 >
                     <button
                         type="button"
@@ -837,7 +753,7 @@ export default function RolePage() {
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 24 }}
                     transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-                    className="flex flex-col gap-4"
+                    className="flex flex-col gap-4 max-w-2xl"
                 >
                     <BackButton label="Settings" onClick={() => setPageState("settings")} />
                     <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-4">

@@ -170,7 +170,7 @@ export default function AdminPage() {
 
     return (
         <motion.div
-            className="w-full max-w-3xl mx-auto flex flex-col gap-6 px-4 py-6"
+            className="page flex flex-col gap-6 py-6"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >
@@ -198,13 +198,13 @@ export default function AdminPage() {
 
             {/* Requests */}
             {tab === "requests" && (
-                <div className="flex flex-col gap-3">
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                     {shownRequests.length === 0 ? (
-                        <p className="text-gray-400 text-sm text-center py-8">No requests right now.</p>
+                        <p className="col-span-full text-gray-400 text-sm text-center py-8">No requests right now.</p>
                     ) : shownRequests.map(req => (
                         <motion.div
                             key={req.id}
-                            className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3"
+                            className="h-full bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3"
                             initial={{ x: -10, opacity: 0 }}
                             animate={{ x: 0, opacity: 1 }}
                         >
@@ -235,7 +235,7 @@ export default function AdminPage() {
                                     <span className="font-medium">Purpose: </span>{req.purpose || "None given"}
                                 </p>
                             )}
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2 mt-auto">
                                 <Button onClick={() => approve(req)} size="xsm" color="green" disabled={busy === req.id}>
                                     {busy === req.id ? "Working..." : "Approve"}
                                 </Button>
@@ -253,17 +253,17 @@ export default function AdminPage() {
 
             {/* Active users */}
             {tab === "users" && (
-                <div className="flex flex-col gap-3">
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                     <input
                         type="text"
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                         placeholder="Search by name or email..."
-                        className="w-full bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-sm focus:outline-none focus:border-gray-400 transition-colors"
+                        className="col-span-full w-full md:max-w-md bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-sm focus:outline-none focus:border-gray-400 transition-colors"
                     />
-                    <p className="text-xs text-gray-400">{users.length} active user{users.length === 1 ? "" : "s"}</p>
+                    <p className="col-span-full text-xs text-gray-400">{users.length} active user{users.length === 1 ? "" : "s"}</p>
                     {shownUsers.length === 0 ? (
-                        <p className="text-gray-400 text-sm text-center py-8">No users found.</p>
+                        <p className="col-span-full text-gray-400 text-sm text-center py-8">No users found.</p>
                     ) : shownUsers.map(row => {
                         const level = accessOf(row.uid);
                         const pending = requests.some(r => r.type === "instructor" && r.uid === row.uid);
@@ -298,10 +298,10 @@ export default function AdminPage() {
             {tab === "instructors" && (() => {
                 const active = users.filter(u => instructors.includes(u.uid) && !admins.includes(u.uid));
                 return (
-                    <div className="flex flex-col gap-3">
-                        <p className="text-xs text-gray-400">{active.length} active instructor{active.length === 1 ? "" : "s"}</p>
+                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                        <p className="col-span-full text-xs text-gray-400">{active.length} active instructor{active.length === 1 ? "" : "s"}</p>
                         {active.length === 0 ? (
-                            <p className="text-gray-400 text-sm text-center py-8">No instructors yet. Make someone an Instructor from the Users tab.</p>
+                            <p className="col-span-full text-gray-400 text-sm text-center py-8">No instructors yet. Make someone an Instructor from the Users tab.</p>
                         ) : active.map(row => {
                             const running = roles.filter(r => (r.instructors ?? []).includes(row.uid));
                             return (
@@ -332,9 +332,9 @@ export default function AdminPage() {
 
             {/* Roles */}
             {tab === "roles" && (
-                <div className="flex flex-col gap-3">
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                     {roles.length === 0 ? (
-                        <p className="text-gray-400 text-sm text-center py-8">No roles yet. Create one from the Roles page.</p>
+                        <p className="col-span-full text-gray-400 text-sm text-center py-8">No roles yet. Create one from the Roles page.</p>
                     ) : roles.map(role => {
                         const attention = (role.pendingRequests ?? []).length + (submittedPerRole[role.id] ?? 0);
                         const roleInstructors = (role.instructors ?? []).map(uid => userName(uid)).filter(Boolean);
@@ -343,7 +343,7 @@ export default function AdminPage() {
                             <button
                                 key={role.id}
                                 onClick={() => navigate(`/admin/roles/${role.id}`)}
-                                className="flex items-center justify-between gap-3 px-5 py-4 rounded-2xl border border-gray-200 bg-white hover:border-gray-400 hover:shadow-sm transition-all duration-200 text-left hover:cursor-pointer"
+                                className="h-full flex items-center justify-between gap-3 px-5 py-4 rounded-2xl border border-gray-200 bg-white hover:border-gray-400 hover:shadow-sm transition-all duration-200 text-left hover:cursor-pointer"
                             >
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-2">

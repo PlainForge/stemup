@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FirebaseError } from "firebase/app";
 import RegisterCard from "../components/RegisterCard";
 import { motion } from "motion/react";
@@ -16,6 +16,11 @@ export default function RegisterPage() {
     const [password, setPassword] = useState("");
     const [name, setName] = useState("");
     const [phrase, setPhrase] = useState("");
+
+    // Back from a Google or Apple sign-in that went by redirect (home screen app): finish it
+    useEffect(() => {
+        firebaseAuthService.finishRedirectSignIn().catch(err => setPhrase(oauthErrorMessage(err)));
+    }, []);
     const [signInEmail, setSignInEmail] = useState<boolean>(false);
     const navigate = useNavigate?.();
     const location = useLocation();

@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { MainContext } from "../context/MainContext";
-import ProfileButton from "./ProfileButton";
+import Leaderboard from "./Leaderboard";
 import ProfileImg from "./ProfileImg";
 import MedalIcon from "./MedalIcon";
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from "firebase/firestore";
@@ -254,207 +254,120 @@ export default function Dash() {
     const rewardsCard = isAdmin ? adminOverviewCard : userRewardsCard;
 
     return (
-        <>
-        {/* Wide screens: floating on the right */}
-        {rewardsCard && (
-            <div className="hidden xl:block fixed right-6 top-28 w-72 z-30 max-h-[calc(100vh-8rem)] overflow-y-auto rounded-2xl">
-                {rewardsCard}
-            </div>
-        )}
         <motion.div
             initial={{ y: 30, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            className="flex flex-col w-full max-w-lg items-center gap-8"
+            // Wide screens: exactly the window's height (the 8rem is the nav bar's space and Home's
+            // padding), you on the left and the leaderboards filling the rest; only the rankings scroll
+            className="page grid gap-6 lg:gap-8 pb-10 lg:pb-0 lg:h-[calc(100dvh-8rem)] lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)] lg:items-stretch"
         >
-            {/* Profile header */}
-            <div className="flex flex-col items-center gap-3">
-                {/* Your own picture opens your card, like anyone else's */}
-                <button
-                    type="button"
-                    onClick={() => context.setShowAccount({ ...userData, uid: user.uid })}
-                    aria-label="View your profile card"
-                    className="flex shrink-0 rounded-full transition-transform duration-200 hover:scale-105 active:scale-95 hover:cursor-pointer"
-                >
-                    <ProfileImg src={userData.photoURL} alt={userData.name} />
-                </button>
-                <h2 className="text-2xl font-bold">{userData.name}</h2>
-                <p className="text-sm text-gray-400 -mt-2">{today}</p>
-            </div>
-
-            {/* Stat cards */}
-            {!admins.includes(user.uid) && (
-                // One even row: two counters, or three for instructors (who also see how many tasks they've given out)
-                <div className={`grid gap-3 sm:gap-4 w-full ${access === "instructor" ? "grid-cols-3" : "grid-cols-2"}`}>
-                    {[
-                        { label: "Total Points", value: userData?.points ?? 0 },
-                        { label: "Tasks Done", value: userData?.taskCompleted ?? 0 },
-                        ...(access === "instructor" ? [{ label: "Tasks Given", value: userData?.tasksGiven ?? 0 }] : []),
-                    ].map(stat => (
-                        <div key={stat.label} className="min-w-0 bg-white rounded-2xl px-2 py-5 sm:p-6 shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center gap-1">
-                            <p className="text-3xl sm:text-4xl font-bold tabular-nums leading-tight">{stat.value}</p>
-                            <p className="w-full truncate text-[11px] sm:text-xs text-gray-400 uppercase tracking-wider sm:tracking-widest">{stat.label}</p>
-                        </div>
-                    ))}
+            <aside className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto scrollbar-hide">
+                {/* Profile header: a card with a colored banner on wide screens, like a user page */}
+                <div className="flex flex-col items-center gap-3 lg:gap-2 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-gray-100 lg:dark:border-white/10 lg:bg-white lg:dark:bg-gray-900 lg:pb-5 lg:shadow-sm">
+                    <div aria-hidden className="hidden lg:block h-20 w-full bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600" />
+                    {/* Your own picture opens your card, like anyone else's */}
+                    <button
+                        type="button"
+                        onClick={() => context.setShowAccount({ ...userData, uid: user.uid })}
+                        aria-label="View your profile card"
+                        className="flex shrink-0 rounded-full transition-transform duration-200 hover:scale-105 active:scale-95 hover:cursor-pointer lg:-mt-12 lg:ring-4 lg:ring-white lg:dark:ring-gray-900 lg:bg-white lg:dark:bg-gray-900"
+                    >
+                        <span className="lg:hidden"><ProfileImg src={userData.photoURL} alt={userData.name} /></span>
+                        <span className="hidden lg:inline"><ProfileImg src={userData.photoURL} alt={userData.name} size="sm" /></span>
+                    </button>
+                    <h2 className="text-2xl lg:text-xl font-bold text-center break-words lg:px-4">{userData.name}</h2>
+                    <p className="text-sm text-gray-400 -mt-2 lg:-mt-1">{today}</p>
                 </div>
-            )}
 
-            {/* Smaller screens: shown above the leaderboards */}
-            {rewardsCard && <div className="w-full xl:hidden">{rewardsCard}</div>}
+                {/* Stat cards */}
+                {!admins.includes(user.uid) && (
+                    // One even row: two counters, or three for instructors (who also see how many tasks they've given out)
+                    <div className={`grid gap-3 w-full ${access === "instructor" ? "grid-cols-3" : "grid-cols-2"}`}>
+                        {[
+                            { label: "Total Points", value: userData?.points ?? 0 },
+                            { label: "Tasks Done", value: userData?.taskCompleted ?? 0 },
+                            ...(access === "instructor" ? [{ label: "Tasks Given", value: userData?.tasksGiven ?? 0 }] : []),
+                        ].map(stat => (
+                            <div key={stat.label} className="min-w-0 bg-white rounded-2xl px-2 py-5 lg:py-4 shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center gap-1">
+                                <p className="text-3xl sm:text-4xl lg:text-3xl font-bold tabular-nums leading-tight">{stat.value}</p>
+                                <p className="w-full truncate text-[11px] text-gray-400 uppercase tracking-wider">{stat.label}</p>
+                            </div>
+                        ))}
+                    </div>
+                )}
 
-            {/* Global Leaderboard */}
-            {seesGlobal && (
-                <div className="w-full flex flex-col gap-3">
-                    <h2 className="text-lg font-semibold">Global Leaderboard</h2>
-                    {sorted.length === 0 ? (
-                        <p className="text-gray-400 text-sm text-center py-6">No participants yet.</p>
-                    ) : (
-                        <>
-                            {/* Podium for top 3 (only people who've earned a point or finished a task) */}
-                            {(() => {
-                                const top = globalBoard.podium;
-                                const podiumOrder = [top[1], top[0], top[2]];
-                                const podiumConfig = [
-                                    { rank: 2, barH: "h-16", avatarSize: "sm", textSize: "text-sm", mt: "mt-8", avatarClass: "size-24" },
-                                    { rank: 1, barH: "h-24", avatarSize: "md", textSize: "text-base", mt: "mt-0", avatarClass: "size-34" },
-                                    { rank: 3, barH: "h-10", avatarSize: "xs", textSize: "text-xs", mt: "mt-14", avatarClass: "size-14" },
-                                ];
-                                return (
-                                    <div className="flex items-end justify-center gap-2 sm:gap-4 mb-4 px-2">
-                                        {podiumOrder.map((u, idx) => {
-                                            const cfg = podiumConfig[idx];
-                                            if (!u) return (
-                                                <motion.div
-                                                    key={`ghost-${idx}`}
-                                                    className={`flex-1 flex flex-col items-center gap-1 ${cfg.mt}`}
-                                                    initial={{ opacity: 0, y: 20 }}
-                                                    animate={{ opacity: 1, y: 0 }}
-                                                    transition={{ delay: idx * 0.05 }}
-                                                >
-                                                    <span className="text-lg opacity-0"><MedalIcon rank={cfg.rank - 1} /></span>
-                                                    <div className={`${cfg.avatarClass} shrink-0 aspect-square rounded-full bg-gray-100 border-2 border-dashed border-gray-300`} />
-                                                    <p className={`font-semibold text-center ${cfg.textSize} text-gray-300`}>—</p>
-                                                    <p className={`${cfg.textSize} text-gray-200`}>— pts</p>
-                                                    <div className={`w-full ${cfg.barH} rounded-t-xl flex items-center justify-center bg-gray-50 border-2 border-dashed border-gray-200`}>
-                                                        <span className="font-bold text-gray-300 text-sm">{cfg.rank}</span>
-                                                    </div>
-                                                </motion.div>
-                                            );
-                                            const isMe = u.uid === user.uid;
-                                            return (
-                                                <motion.div
-                                                    key={u.uid}
-                                                    className={`group flex-1 flex flex-col items-center gap-1 cursor-pointer select-none ${cfg.mt}`}
-                                                    initial={{ opacity: 0, y: 20 }}
-                                                    animate={{ opacity: 1, y: 0 }}
-                                                    transition={{ delay: idx * 0.05 }}
-                                                    onClick={() => context.setShowAccount(u)}
-                                                >
-                                                    <span className="text-lg"><MedalIcon rank={cfg.rank - 1} /></span>
-                                                    <motion.div
-                                                        className="flex flex-col items-center gap-1"
-                                                        whileHover={{ scale: 1.05 }}
-                                                    >
-                                                        <ProfileImg src={u.photoURL} alt={u.name} size={cfg.avatarSize} />
-                                                        <p className={`font-semibold text-center truncate w-full ${cfg.textSize}`}>{u.name}</p>
-                                                    </motion.div>
-                                                    <p className={`text-gray-500 ${cfg.textSize} pointer-events-none`}><strong className="text-black">{u.points ?? 0}</strong> pts</p>
-                                                    <div className={`w-full ${cfg.barH} rounded-t-xl flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-0.5 ${
-                                                        cfg.rank === 1
-                                                            ? isMe ? "bg-yellow-200 border-2 border-yellow-400" : "bg-yellow-100 border-2 border-yellow-300"
-                                                            : cfg.rank === 2
-                                                            ? isMe ? "bg-gray-200 border-2 border-gray-400" : "bg-gray-100 border-2 border-gray-200"
-                                                            : isMe ? "bg-orange-200 border-2 border-orange-400" : "bg-orange-50 border-2 border-orange-200"
-                                                    }`}>
-                                                        <span className="font-bold text-gray-500 text-sm">{cfg.rank}</span>
-                                                    </div>
-                                                </motion.div>
-                                            );
-                                        })}
-                                    </div>
-                                );
-                            })()}
+                {rewardsCard}
+            </aside>
 
-                            {/* 4th+ */}
-                            {globalBoard.rest.map((u, idx) => (
-                                <motion.div
-                                    key={u.uid}
-                                    // The whole row opens their profile, same as clicking the name
-                                    onClick={() => context.setShowAccount(u)}
-                                    className={`flex items-center justify-between px-4 py-3 rounded-xl border transition-all hover:cursor-pointer hover:shadow-sm ${
-                                        u.uid === user.uid
-                                            ? "bg-blue-50 border-blue-200 hover:border-blue-300"
-                                            : "bg-white border-gray-100 hover:border-gray-300"
-                                    }`}
-                                    initial={{ opacity: 0, y: 8 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: idx * 0.03 }}
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <span className="w-6 text-center text-sm font-bold text-gray-400">{idx + 4}</span>
-                                        <ProfileButton user={u} size="xxs" />
-                                    </div>
-                                    <div className="flex gap-4 text-sm text-gray-600">
-                                        <span><strong className="text-black">{u.points ?? 0}</strong> pts</span>
-                                        <span className="hidden sm:inline"><strong className="text-black">{u.taskCompleted ?? 0}</strong> tasks</span>
-                                    </div>
-                                </motion.div>
-                            ))}
-                        </>
-                    )}
-                </div>
-            )}
+            <div className="min-w-0 flex flex-col gap-6 lg:min-h-0">
+                {/* Global Leaderboard */}
+                {seesGlobal && (
+                    <section className="w-full flex flex-col gap-3 lg:flex-1 lg:min-h-0">
+                        <h2 className="text-lg font-semibold">Global Leaderboard</h2>
+                        <Leaderboard
+                            podium={globalBoard.podium}
+                            rest={globalBoard.rest}
+                            isMe={u => u.uid === user.uid}
+                            keyOf={u => u.uid}
+                            onOpen={u => context.setShowAccount(u)}
+                            fill
+                        />
+                    </section>
+                )}
 
-            {/* Per-role leaderboards, for users who don't have a global leaderboard */}
-            {!seesGlobal && (roleLeaderboardsLoading || homeBoards.length > 0) && (
-                <div className="w-full flex flex-col gap-6">
-                    {roleLeaderboardsLoading ? (
+                {/* Per-role leaderboards, for users who don't have a global leaderboard: side by side on wide screens */}
+                {!seesGlobal && (roleLeaderboardsLoading || homeBoards.length > 0) && (
+                    roleLeaderboardsLoading ? (
                         <p className="text-gray-400 text-sm text-center py-4">Loading leaderboards...</p>
-                    ) : homeBoards.map(rl => (
-                        <div key={rl.roleId} className="w-full flex flex-col gap-2">
-                            <h2 className="text-lg font-semibold truncate">{rl.roleName} Leaderboard</h2>
-                            {rl.top3.length === 0 ? (
-                                <p className="text-gray-400 text-sm text-center py-4">No one has earned points yet.</p>
-                            ) : (
-                                <div className="flex flex-col gap-3">
-                                    {rl.top3.map((m, idx) => {
-                                        const reward = rl.rewards[idx];
-                                        const hasReward = reward && reward !== "No reward set" && reward !== "not set";
-                                        return (
-                                            <motion.div
-                                                key={m.uid}
-                                                onClick={() => context.setShowAccount(m)}
-                                                className={`flex items-center gap-3 rounded-2xl border-2 px-3 py-3 sm:px-4 transition-shadow hover:cursor-pointer hover:shadow-md ${
-                                                    m.uid === user.uid
-                                                        ? "bg-blue-50 border-blue-300"
-                                                        : `bg-white ${idx === 0 ? "border-yellow-300" : idx === 1 ? "border-gray-300" : "border-orange-300"}`
-                                                }`}
-                                                initial={{ opacity: 0, y: 8 }}
-                                                animate={{ opacity: 1, y: 0 }}
-                                                transition={{ delay: idx * 0.05 }}
-                                            >
-                                                <span className="text-2xl shrink-0 w-8 text-center"><MedalIcon rank={idx} /></span>
-                                                <motion.div
-                                                    className="flex items-center gap-3 min-w-0 flex-1 select-none"
-                                                    whileHover={{ scale: 1.02 }}
-                                                >
-                                                    <ProfileImg src={m.photoURL} alt={m.name} size="xxs" />
-                                                    <div className="min-w-0 flex flex-col">
-                                                        <p className="font-semibold text-base leading-tight truncate">{m.name}</p>
-                                                        <p className={`text-xs leading-snug truncate ${hasReward ? "text-gray-500" : "text-gray-400"}`}>
-                                                            {hasReward ? `Prize: ${reward}` : "No prize set"}
-                                                        </p>
-                                                    </div>
-                                                </motion.div>
-                                            </motion.div>
-                                        );
-                                    })}
-                                </div>
-                            )}
+                    ) : (
+                        <div className="grid gap-6 md:grid-cols-2 2xl:grid-cols-3 items-start lg:min-h-0 lg:overflow-y-auto lg:pb-3">
+                            {homeBoards.map(rl => (
+                                <section key={rl.roleId} className="min-w-0 flex flex-col gap-2">
+                                    <h2 className="text-lg font-semibold truncate">{rl.roleName} Leaderboard</h2>
+                                    {rl.top3.length === 0 ? (
+                                        <p className="text-gray-400 text-sm text-center py-4">No one has earned points yet.</p>
+                                    ) : (
+                                        <div className="flex flex-col gap-3">
+                                            {rl.top3.map((m, idx) => {
+                                                const reward = rl.rewards[idx];
+                                                const hasReward = reward && reward !== "No reward set" && reward !== "not set";
+                                                return (
+                                                    <motion.div
+                                                        key={m.uid}
+                                                        onClick={() => context.setShowAccount(m)}
+                                                        className={`flex items-center gap-3 rounded-2xl border-2 px-3 py-3 sm:px-4 transition-shadow hover:cursor-pointer hover:shadow-md ${
+                                                            m.uid === user.uid
+                                                                ? "bg-blue-50 border-blue-300"
+                                                                : `bg-white ${idx === 0 ? "border-yellow-300" : idx === 1 ? "border-gray-300" : "border-orange-300"}`
+                                                        }`}
+                                                        initial={{ opacity: 0, y: 8 }}
+                                                        animate={{ opacity: 1, y: 0 }}
+                                                        transition={{ delay: idx * 0.05 }}
+                                                    >
+                                                        <span className="text-2xl shrink-0 w-8 text-center"><MedalIcon rank={idx} /></span>
+                                                        <motion.div
+                                                            className="flex items-center gap-3 min-w-0 flex-1 select-none"
+                                                            whileHover={{ scale: 1.02 }}
+                                                        >
+                                                            <ProfileImg src={m.photoURL} alt={m.name} size="xxs" />
+                                                            <div className="min-w-0 flex flex-col">
+                                                                <p className="font-semibold text-base leading-tight truncate">{m.name}</p>
+                                                                <p className={`text-xs leading-snug truncate ${hasReward ? "text-gray-500" : "text-gray-400"}`}>
+                                                                    {hasReward ? `Prize: ${reward}` : "No prize set"}
+                                                                </p>
+                                                            </div>
+                                                        </motion.div>
+                                                    </motion.div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </section>
+                            ))}
                         </div>
-                    ))}
-                </div>
-            )}
+                    )
+                )}
+            </div>
         </motion.div>
-        </>
     )
 }

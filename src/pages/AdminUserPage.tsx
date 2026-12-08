@@ -69,7 +69,7 @@ export default function AdminUserPage() {
 
     if (target === null) {
         return (
-            <div className="w-full max-w-2xl mx-auto flex flex-col gap-4 px-4 py-6">
+            <div className="page flex flex-col gap-4 py-6">
                 {back}
                 <p className="text-gray-400 text-sm text-center py-8">This account no longer exists.</p>
             </div>
@@ -132,12 +132,15 @@ export default function AdminUserPage() {
 
     return (
         <motion.div
-            className="w-full max-w-2xl mx-auto flex flex-col gap-4 px-4 py-6"
+            className="page flex flex-col gap-4 py-6"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >
             {back}
 
+            {/* Wide screens: who they are and their access on the left, their roles on the right */}
+            <div className="grid gap-4 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+            <div className="flex flex-col gap-4">
             {/* Who they are */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="h-20 bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600" />
@@ -238,6 +241,9 @@ export default function AdminUserPage() {
                 </div>
             </div>
 
+            </div>
+
+            <div className="min-w-0 flex flex-col gap-4">
             {/* Roles */}
             <div className={card}>
                 <h2 className={cardTitle}>Roles</h2>
@@ -275,13 +281,15 @@ export default function AdminUserPage() {
                     )}
                 </div>
             )}
+            </div>
+            </div>
         </motion.div>
     );
 }
 
 function RoleList({ roles, onOpen }: { roles: Role[]; onOpen: (id: string) => void }) {
     return (
-        <div className="flex flex-col gap-2">
+        <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
             {roles.map(r => (
                 <button
                     key={r.id}

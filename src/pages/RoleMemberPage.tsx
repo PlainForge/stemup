@@ -79,7 +79,7 @@ export default function RoleMemberPage() {
         <BackButton label="Members" onClick={goBack} />
     );
     const shell = (children: React.ReactNode) => (
-        <motion.div className="w-full max-w-2xl mx-auto flex flex-col gap-4 px-4 py-6" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+        <motion.div className="page flex flex-col gap-4 py-6" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             {back}
             {children}
         </motion.div>
@@ -187,7 +187,10 @@ export default function RoleMemberPage() {
     const cardTitle = "text-sm font-semibold uppercase tracking-widest text-gray-400 mb-4";
     const numberInput = "w-full bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-sm focus:outline-none focus:border-gray-400 transition-colors";
 
-    return shell(<>
+    return shell(
+        // Wide screens: who they are and their stats on the left, their tasks on the right
+        <div className="grid gap-4 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+        <div className="flex flex-col gap-4">
         {/* Who they are */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="h-20 bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600" />
@@ -290,6 +293,9 @@ export default function RoleMemberPage() {
             </div>
         )}
 
+        </div>
+
+        <div className="min-w-0 flex flex-col gap-4">
         {/* Their tasks in this role */}
         {!staff && (
             <div className={card}>
@@ -297,7 +303,7 @@ export default function RoleMemberPage() {
                 {sortedTasks.length === 0 ? (
                     <p className="text-sm text-gray-400">No tasks in this role yet.</p>
                 ) : (
-                    <div className="flex flex-col gap-2">
+                    <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
                         {sortedTasks.map(t => {
                             const overdue = !t.complete && !!t.dueDate && t.dueDate.toDate() < new Date();
                             const [label, color] = t.complete ? ["Done", "bg-green-100 text-green-700"]
@@ -329,5 +335,7 @@ export default function RoleMemberPage() {
                 </p>
             </div>
         )}
-    </>);
+        </div>
+        </div>
+    );
 }

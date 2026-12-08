@@ -223,7 +223,7 @@ export default function RolesSelectorPage() {
 
     return (
         <motion.div
-            className="w-full max-w-2xl mx-auto flex flex-col gap-6 px-4 py-6"
+            className="page flex flex-col gap-6 py-6"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >
@@ -234,8 +234,8 @@ export default function RolesSelectorPage() {
 
             {/* Search and the joined / not joined filter */}
             {(listed.length > 0 || access !== "user") && (
-                <div className="flex flex-col gap-2 -mb-2">
-                    <div className="flex items-center gap-2">
+                <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-2 -mb-2">
+                    <div className="flex items-center gap-2 lg:w-[28rem] lg:shrink-0">
                     <label className="flex-1 min-w-0 flex items-center gap-2.5 rounded-xl border border-gray-200 px-3 py-2 transition-colors hover:border-gray-400 focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-500/10">
                         <FontAwesomeIcon icon={faMagnifyingGlass} className="text-xs text-gray-400" />
                         <input
@@ -265,7 +265,7 @@ export default function RolesSelectorPage() {
                         </button>
                     )}
                     </div>
-                    {createStatus && <p role="status" className="text-sm text-green-600 dark:text-green-400">{createStatus}</p>}
+                    {createStatus && <p role="status" className="text-sm text-green-600 dark:text-green-400 lg:order-last lg:basis-full">{createStatus}</p>}
                     {listed.length > 0 && (
                     <div role="radiogroup" aria-label="Show roles" className="flex flex-wrap gap-1.5">
                         {filterOptions.map(([key, label]) => (
@@ -287,7 +287,7 @@ export default function RolesSelectorPage() {
                 </div>
             )}
 
-            <div className="flex flex-col gap-3">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {shown.length > 0 ? shown.map((role) => {
                     const isActive = userData?.currentRole === role.id;
                     const isMember = (role.members ?? []).includes(user.uid);
@@ -352,7 +352,7 @@ export default function RolesSelectorPage() {
                         </motion.div>
                     );
                 }) : (
-                    <p className="text-gray-400 text-sm text-center py-8">
+                    <p className="col-span-full text-gray-400 text-sm text-center py-8">
                         {listed.length === 0 ? "No roles available at the moment."
                             : term ? `No roles match "${search.trim()}".`
                             : filter === "joined" ? "You haven't joined any roles yet."
@@ -370,10 +370,11 @@ export default function RolesSelectorPage() {
                         <h2 className="text-base font-semibold">Invitations</h2>
                         <p className="text-sm text-gray-500 mt-0.5">You've been invited to join {invites.length === 1 ? "this role" : "these roles"}.</p>
                     </div>
+                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {invites.map(inv => (
                         <motion.div
                             key={inv.id}
-                            className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-4 rounded-2xl border border-blue-200 bg-blue-50"
+                            className="flex flex-col sm:flex-row sm:items-center md:flex-col md:items-stretch 2xl:flex-row 2xl:items-center gap-3 px-5 py-4 rounded-2xl border border-blue-200 bg-blue-50"
                             initial={{ x: -30, opacity: 0 }}
                             animate={{ x: 0, opacity: 1 }}
                         >
@@ -396,6 +397,7 @@ export default function RolesSelectorPage() {
                             </div>
                         </motion.div>
                     ))}
+                    </div>
                 </div>
             )}
 
@@ -403,8 +405,8 @@ export default function RolesSelectorPage() {
             {access === "instructor" && myRoleRequests.length > 0 && (
                 <div className="border-t border-gray-100 pt-6 flex flex-col gap-3">
                     {myRoleRequests.length > 0 && (
-                        <div className="flex flex-col gap-2">
-                            <p className="text-xs text-gray-400 uppercase tracking-widest">Waiting for an admin</p>
+                        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                            <p className="col-span-full text-xs text-gray-400 uppercase tracking-widest">Waiting for an admin</p>
                             {myRoleRequests.map(r => (
                                 <div key={r.id} className="flex items-center justify-between gap-3 bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl">
                                     <span className="text-sm font-medium truncate">{r.roleName}</span>

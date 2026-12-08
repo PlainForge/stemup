@@ -1,0 +1,246 @@
+# Ships whatever a push to master changed, and nothing else:
+#   mobile/**                          → iOS app: build and upload to App Store Connect (TestFlight)
+#   the website (src/, public/, ...)   → firebase deploy --only hosting
+#   functions/**                       → firebase deploy --only functions
+#   firestore.rules / indexes          → firebase deploy --only firestore
+# A push that touches several runs each of those jobs, side by side. "Run workflow"
+# on the Actions tab ships the parts you tick, whatever changed.
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   iOS
+#     ASC_KEY_ID                App Store Connect API key ID
+#     ASC_ISSUER_ID             App Store Connect issuer ID
+#     ASC_KEY_P8                Full contents of the AuthKey_XXXX.p8 file
+#     APPLE_TEAM_ID             10-character Apple Developer team ID
+#   Firebase
+#     FIREBASE_SERVICE_ACCOUNT  JSON key of a Google Cloud service account that can
+#                               deploy to stempower-fellowship (roles: Firebase Admin,
+#                               Cloud Functions Admin, Service Account User,
+#                               Secret Manager Secret Accessor)
+
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: "Upload a new iOS build to App Store Connect"
+        type: boolean
+        default: false
+      web:
+        description: "Deploy the website, Cloud Functions and Firestore rules"
+        type: boolean
+        default: false
+
+# One deploy at a time; a newer push waits for the one running instead of cancelling it
+concurrency:
+  group: deploy-master
+  cancel-in-progress: false
+
+jobs:
+  # ── What changed ───────────────────────────────────────────────────────────
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ios: ${{ steps.pick.outputs.ios }}
+      hosting: ${{ steps.pick.outputs.hosting }}
+      functions: ${{ steps.pick.outputs.functions }}
+      firestore: ${{ steps.pick.outputs.firestore }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'push'
+        with:
+          filters: |
+            ios:
+              - "mobile/**"
+            hosting:
+              - "src/**"
+              - "public/**"
+              - "index.html"
+              - "package.json"
+              - "package-lock.json"
+              - "vite.config.ts"
+              - "tsconfig*.json"
+              - "firebase.json"
+            functions:
+              - "functions/**"
+            firestore:
+              - "firestore.rules"
+              - "firestore.indexes.json"
+
+      - name: Decide what to ship
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "ios=${{ inputs.ios }}" >> "$GITHUB_OUTPUT"
+            for part in hosting functions firestore; do echo "$part=${{ inputs.web }}" >> "$GITHUB_OUTPUT"; done
+          else
+            echo "ios=${{ steps.filter.outputs.ios }}" >> "$GITHUB_OUTPUT"
+            echo "hosting=${{ steps.filter.outputs.hosting }}" >> "$GITHUB_OUTPUT"
+            echo "functions=${{ steps.filter.outputs.functions }}" >> "$GITHUB_OUTPUT"
+            echo "firestore=${{ steps.filter.outputs.firestore }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Summary
+        run: |
+          {
+            echo "### What this run ships"
+            echo "| Part | Ships |"
+            echo "| --- | --- |"
+            echo "| iOS app (App Store Connect) | ${{ steps.pick.outputs.ios }} |"
+            echo "| Website (Hosting) | ${{ steps.pick.outputs.hosting }} |"
+            echo "| Cloud Functions | ${{ steps.pick.outputs.functions }} |"
+            echo "| Firestore rules and indexes | ${{ steps.pick.outputs.firestore }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ── iOS → App Store Connect ───────────────────────────────────────────────
+  # Signing is fully automatic: the archive is built unsigned, then the export step
+  # uses the App Store Connect API key to sign it with a cloud-managed distribution
+  # certificate and an App Store provisioning profile, so no .p12 or .mobileprovision
+  # files need to live in the repo or secrets, and no certificates pile up in the
+  # Apple Developer account from CI runs.
+  ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Compute build number
+        # The UTC date and time (yymmddHHMM): always higher than the last upload, whichever
+        # workflow made it, so builds never clash. The version (1.0.0) comes from pubspec.yaml.
+        run: echo "BUILD_NUMBER=$(date -u +%y%m%d%H%M)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: |
+          flutter pub get
+          cd ios && pod install --repo-update
+
+      - name: Write App Store Connect API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc/AuthKey.p8" >> "$GITHUB_ENV"
+
+      - name: Prepare Xcode project
+        # Generates Flutter's iOS build settings (version from pubspec, build number from above).
+        # --no-codesign skips Flutter's local certificate check; signing happens at export.
+        run: flutter build ios --release --config-only --no-codesign --build-number="$BUILD_NUMBER"
+
+      - name: Archive (unsigned)
+        # Signing here would make Xcode create a new Apple Development certificate on
+        # every run (each runner starts without one), which hits Apple's certificate
+        # limit. The export step below does the real App Store signing instead.
+        run: |
+          xcodebuild archive \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Carry the app's entitlements into the archive
+        # The export re-signs the app using the entitlements it finds on it, so an unsigned
+        # archive would lose Sign in with Apple and push notifications. A local ad-hoc
+        # signature records them (Runner.entitlements); export replaces it with the real one.
+        run: |
+          APP="$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app"
+          find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 2>/dev/null \
+            | xargs -0 -I{} codesign --force --sign - --timestamp=none "{}"
+          codesign --force --sign - --timestamp=none --entitlements ios/Runner/Runner.entitlements "$APP"
+          echo "Entitlements on the archived app:"
+          codesign -d --entitlements :- "$APP"
+
+      - name: Export and upload to App Store Connect
+        run: |
+          plutil -replace teamID -string "${{ secrets.APPLE_TEAM_ID }}" ios/ExportOptions.plist
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist ios/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+          echo "Uploaded build $BUILD_NUMBER to App Store Connect" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
+
+  # ── Web → Firebase ────────────────────────────────────────────────────────
+  web:
+    needs: changes
+    if: needs.changes.outputs.hosting == 'true' || needs.changes.outputs.functions == 'true' || needs.changes.outputs.firestore == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      - name: Pick the Firebase targets
+        run: |
+          targets=""
+          [ "${{ needs.changes.outputs.hosting }}" = "true" ] && targets="$targets,hosting"
+          [ "${{ needs.changes.outputs.functions }}" = "true" ] && targets="$targets,functions"
+          [ "${{ needs.changes.outputs.firestore }}" = "true" ] && targets="$targets,firestore"
+          echo "TARGETS=${targets#,}" >> "$GITHUB_ENV"
+
+      - name: Build the website
+        if: needs.changes.outputs.hosting == 'true'
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+
+      - name: Install Cloud Functions dependencies
+        # firebase.json's predeploy step compiles them during the deploy
+        if: needs.changes.outputs.functions == 'true'
+        run: npm ci --prefix functions
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: firebase deploy
+        # --non-interactive: if a deploy would delete a Cloud Function that's no longer in the
+        # code, it stops instead of deleting it; deploy that one by hand.
+        run: npx --yes firebase-tools@15 deploy --only "$TARGETS" --project stempower-fellowship --non-interactive
+
+      - name: Summary
+        run: |
+          echo "Deployed to Firebase: $TARGETS" >> "$GITHUB_STEP_SUMMARY"
