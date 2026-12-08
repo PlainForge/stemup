@@ -259,7 +259,7 @@ export default function Dash() {
             animate={{ y: 0, opacity: 1 }}
             // Wide screens: exactly the window's height (the 8rem is the nav bar's space and Home's
             // padding), you on the left and the leaderboards filling the rest; only the rankings scroll
-            className="page grid gap-6 lg:gap-8 pb-10 lg:pb-0 lg:h-[calc(100dvh-8rem)] lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)] lg:items-stretch"
+            className="page grid grid-cols-1 gap-6 lg:gap-8 pb-10 lg:pb-0 lg:h-[calc(100dvh-8rem)] lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)] lg:items-stretch"
         >
             <aside className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto scrollbar-hide">
                 {/* Profile header: a card with a colored banner on wide screens, like a user page */}
@@ -320,7 +320,7 @@ export default function Dash() {
                     roleLeaderboardsLoading ? (
                         <p className="text-gray-400 text-sm text-center py-4">Loading leaderboards...</p>
                     ) : (
-                        <div className="grid gap-6 md:grid-cols-2 2xl:grid-cols-3 items-start lg:min-h-0 lg:overflow-y-auto lg:pb-3">
+                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 2xl:grid-cols-3 items-start lg:min-h-0 lg:overflow-y-auto lg:pb-3">
                             {homeBoards.map(rl => (
                                 <section key={rl.roleId} className="min-w-0 flex flex-col gap-2">
                                     <h2 className="text-lg font-semibold truncate">{rl.roleName} Leaderboard</h2>

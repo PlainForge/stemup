@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Flutter/CMake desktop build output (if a build is run from the repo root)
+/build/

@@ -847,7 +847,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
                     {/* Changes the role's other instructors asked for, for the owner (or an admin) to approve */}
                     {(toReview.length > 0 || mine.length > 0) && (
-                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                             <h2 className="col-span-full text-sm font-semibold uppercase tracking-widest text-gray-400">Instructor requests</h2>
                             {[...toReview, ...mine].map(req => {
                                 const isMine = req.uid === user.uid;
@@ -892,7 +892,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                     )}
                     {userRequested.length === 0 ? (
                         <p className="text-gray-400 text-sm text-center py-8">No pending join requests.</p>
-                    ) : <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">{userRequested.map((u) => (
+                    ) : <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">{userRequested.map((u) => (
                         <motion.div
                             key={u.uid}
                             className="flex items-center justify-between bg-white border border-gray-100 rounded-2xl px-4 py-3 gap-4"
@@ -914,7 +914,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
 
             {/* Task Creation */}
             {page.match("creation") && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4 lg:grid-cols-2 items-start">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
                     {(() => {
                         const everyone = nonAdminMembers.map(m => m.uid as string);
                         const allPicked = everyone.length > 0 && everyone.every(id => createTaskFor.includes(id));
@@ -1043,7 +1043,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
             {page.match("tasks") && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
                     {/* Search + Filter (one row on wide screens) */}
-                    <div className="grid gap-2 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_26rem] lg:items-center">
+                    <div className="grid grid-cols-1 gap-2 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_26rem] lg:items-center">
                         {/* Whose tasks: a member filter, like the invite picker */}
                         <PersonPicker
                             label="Member"
@@ -1299,7 +1299,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
 
             {/* Members */}
             {page.match("members") && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid gap-3 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-3 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
                     <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3 mb-2 lg:mb-0 lg:sticky lg:top-24">
                         <div>
                             <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Invite someone</h2>
@@ -1320,7 +1320,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                     </div>
                     {nonAdminMembers.length === 0 ? (
                         <p className="text-gray-400 text-sm text-center py-8">No members in this role.</p>
-                    ) : <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3 content-start">{nonAdminMembers.map((m) => (
+                    ) : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3 content-start">{nonAdminMembers.map((m) => (
                         <motion.button
                             key={m.uid}
                             type="button"
@@ -1343,7 +1343,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
 
             {/* Instructors */}
             {page === "instructors" && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4 lg:grid-cols-2 items-start">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
                     <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
                         <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Running this role</h2>
                         <p className="text-sm text-gray-500">Instructors here can give, edit and review tasks, accept members and set prizes. The role's owner can also rename or reset it, edit members' stats, kick members and change the rewards title; other instructors send the owner a request for those. Admins can always run every role.</p>
@@ -1403,7 +1403,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
 
             {/* Rewards */}
             {page === "rewards" && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4 lg:grid-cols-2 items-start">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
                     <form onSubmit={saveRewardsTitle} className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
                         <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Rewards title</h2>
                         <p className="text-sm text-gray-500">
@@ -1456,7 +1456,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                 return (
                 <AnimatePresence mode="wait" initial={false}>
                 {!open ? (
-                    <motion.div key="config-list" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={slide} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    <motion.div key="config-list" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={slide} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                         {sections.map(sec => (
                             <button
                                 key={sec.key}

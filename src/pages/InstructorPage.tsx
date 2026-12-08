@@ -177,7 +177,7 @@ export default function InstructorPage() {
 
             {/* Roles they run */}
             {tab === "roles" && (
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                     {roles.length === 0 ? (
                         <p className="col-span-full text-gray-400 text-sm text-center py-8">
                             You don't run any roles yet. Request a new one from the Roles page, or ask a role's owner to add you.
@@ -220,7 +220,7 @@ export default function InstructorPage() {
                     )}
 
                     {joins.length > 0 && (
-                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                             <h2 className={`${sectionTitle} col-span-full`}>Join requests</h2>
                             {joins.map(({ role, uid: personUid }) => {
                                 const person = people[personUid];
@@ -254,7 +254,7 @@ export default function InstructorPage() {
                     )}
 
                     {toReview.length > 0 && (
-                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                             <h2 className={`${sectionTitle} col-span-full`}>Instructor requests</h2>
                             <p className="col-span-full text-xs text-gray-400 -mt-1">You own these roles, so their other instructors ask you first.</p>
                             {toReview.map(req => (
@@ -281,7 +281,7 @@ export default function InstructorPage() {
                     )}
 
                     {mine.length > 0 && (
-                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                             <h2 className={`${sectionTitle} col-span-full`}>Sent by you</h2>
                             {mine.map(req => {
                                 const role = roleById.get(req.roleId ?? "");

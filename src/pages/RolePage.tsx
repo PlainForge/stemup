@@ -444,7 +444,7 @@ export default function RolePage() {
                     className="flex flex-col gap-3"
                 >
                     <h2 className="text-lg font-semibold">{role.rewardsTitle?.trim() || `${currentMonth} Rewards`}</h2>
-                    <div className="grid gap-3 md:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     {["First", "Second", "Third"].map((label, idx) => {
                         const winner = board.podium[idx];
                         return (
@@ -469,7 +469,7 @@ export default function RolePage() {
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3 items-start"
+                    className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3 items-start"
                 >
                     {savedData.length === 0 ? (
                         <p className="md:col-span-full text-gray-400 text-sm text-center py-8">Nothing saved yet. Each time this role is reset, its leaderboard is saved here.</p>
@@ -658,7 +658,7 @@ export default function RolePage() {
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -24 }}
                     transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-                    className="grid gap-3 md:grid-cols-2"
+                    className="grid grid-cols-1 gap-3 md:grid-cols-2"
                 >
                     <button
                         type="button"

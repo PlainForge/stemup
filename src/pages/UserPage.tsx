@@ -139,7 +139,7 @@ export default function UserPage() {
             {back}
 
             {/* Wide screens: who they are on the left (it stays put), their roles on the right */}
-            <div className="grid gap-4 lg:gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+            <div className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
             <div className="flex flex-col gap-4 lg:sticky lg:top-24">
             {/* Who they are */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -182,7 +182,7 @@ export default function UserPage() {
                             {instructing.length === 0 ? (
                                 <p className="text-sm text-gray-400">Not running any roles yet.</p>
                             ) : (
-                                <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">{instructing.map(roleRow)}</div>
+                                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3">{instructing.map(roleRow)}</div>
                             )}
                         </div>
                     )}
@@ -191,7 +191,7 @@ export default function UserPage() {
                         {memberOf.length === 0 ? (
                             <p className="text-sm text-gray-400">Not in any {level === "instructor" ? "other " : ""}roles yet.</p>
                         ) : (
-                            <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">{memberOf.map(roleRow)}</div>
+                            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3">{memberOf.map(roleRow)}</div>
                         )}
                         {memberOf.some(viewerRuns) && (
                             <p className="text-xs text-gray-400 mt-3">Open a role you run to edit their points, tasks and membership there.</p>

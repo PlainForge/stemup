@@ -287,7 +287,7 @@ export default function RolesSelectorPage() {
                 </div>
             )}
 
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {shown.length > 0 ? shown.map((role) => {
                     const isActive = userData?.currentRole === role.id;
                     const isMember = (role.members ?? []).includes(user.uid);
@@ -370,7 +370,7 @@ export default function RolesSelectorPage() {
                         <h2 className="text-base font-semibold">Invitations</h2>
                         <p className="text-sm text-gray-500 mt-0.5">You've been invited to join {invites.length === 1 ? "this role" : "these roles"}.</p>
                     </div>
-                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {invites.map(inv => (
                         <motion.div
                             key={inv.id}
@@ -405,7 +405,7 @@ export default function RolesSelectorPage() {
             {access === "instructor" && myRoleRequests.length > 0 && (
                 <div className="border-t border-gray-100 pt-6 flex flex-col gap-3">
                     {myRoleRequests.length > 0 && (
-                        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                             <p className="col-span-full text-xs text-gray-400 uppercase tracking-widest">Waiting for an admin</p>
                             {myRoleRequests.map(r => (
                                 <div key={r.id} className="flex items-center justify-between gap-3 bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl">

@@ -318,7 +318,7 @@ export default function Settings() {
                     </div>
 
                     {/* One button per group of settings; each opens its own page */}
-                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                         {SETTINGS_SECTIONS.map(sec => (
                             <button
                                 key={sec.key}

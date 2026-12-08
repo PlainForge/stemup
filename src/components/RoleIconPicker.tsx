@@ -71,7 +71,7 @@ export default function RoleIconPicker({ role }: { role: Role }) {
     };
 
     return (
-        <div className="grid gap-4 md:grid-cols-[17rem_minmax(0,1fr)] md:items-start">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[17rem_minmax(0,1fr)] md:items-start">
             <div className="flex flex-col gap-4 md:sticky md:top-24">
                 {/* Preview */}
                 <div className="bg-white border border-gray-100 rounded-2xl p-5 flex md:flex-col items-center md:text-center gap-4 md:gap-3">

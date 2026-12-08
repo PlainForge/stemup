@@ -198,7 +198,7 @@ export default function AdminPage() {
 
             {/* Requests */}
             {tab === "requests" && (
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                     {shownRequests.length === 0 ? (
                         <p className="col-span-full text-gray-400 text-sm text-center py-8">No requests right now.</p>
                     ) : shownRequests.map(req => (
@@ -253,7 +253,7 @@ export default function AdminPage() {
 
             {/* Active users */}
             {tab === "users" && (
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                     <input
                         type="text"
                         value={search}
@@ -298,7 +298,7 @@ export default function AdminPage() {
             {tab === "instructors" && (() => {
                 const active = users.filter(u => instructors.includes(u.uid) && !admins.includes(u.uid));
                 return (
-                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                         <p className="col-span-full text-xs text-gray-400">{active.length} active instructor{active.length === 1 ? "" : "s"}</p>
                         {active.length === 0 ? (
                             <p className="col-span-full text-gray-400 text-sm text-center py-8">No instructors yet. Make someone an Instructor from the Users tab.</p>
@@ -332,7 +332,7 @@ export default function AdminPage() {
 
             {/* Roles */}
             {tab === "roles" && (
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
                     {roles.length === 0 ? (
                         <p className="col-span-full text-gray-400 text-sm text-center py-8">No roles yet. Create one from the Roles page.</p>
                     ) : roles.map(role => {

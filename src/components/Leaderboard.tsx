@@ -140,7 +140,7 @@ export default function Leaderboard<T extends Person>({ podium, rest, isMe, keyO
             {/* 4th onwards, below the podium */}
             {rest.length > 0 && (
                 // A little padding inside the scroll area leaves room for a row's hover lift and shadow
-                <div className={`grid gap-2 md:grid-cols-2 2xl:grid-cols-3 content-start ${fill ? "lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:-mx-2 lg:px-2 lg:pt-1 lg:pb-3" : ""}`}>
+                <div className={`grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3 content-start ${fill ? "lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:-mx-2 lg:px-2 lg:pt-1 lg:pb-3" : ""}`}>
                     {rest.map((u, idx) => (
                         <motion.button
                             key={keyOf(u)}

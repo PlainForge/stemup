@@ -189,7 +189,7 @@ export default function RoleMemberPage() {
 
     return shell(
         // Wide screens: who they are and their stats on the left, their tasks on the right
-        <div className="grid gap-4 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+        <div className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
         <div className="flex flex-col gap-4">
         {/* Who they are */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -303,7 +303,7 @@ export default function RoleMemberPage() {
                 {sortedTasks.length === 0 ? (
                     <p className="text-sm text-gray-400">No tasks in this role yet.</p>
                 ) : (
-                    <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3">
                         {sortedTasks.map(t => {
                             const overdue = !t.complete && !!t.dueDate && t.dueDate.toDate() < new Date();
                             const [label, color] = t.complete ? ["Done", "bg-green-100 text-green-700"]

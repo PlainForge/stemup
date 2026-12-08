@@ -120,7 +120,7 @@ export default function AlumniBatchPage() {
                 </p>
             </div>
 
-            <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3">
                 {members.length === 0 ? (
                     <p className="col-span-full text-gray-400 text-sm text-center py-8">No members in this archive.</p>
                 ) : (

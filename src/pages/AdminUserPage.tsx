@@ -139,7 +139,7 @@ export default function AdminUserPage() {
             {back}
 
             {/* Wide screens: who they are and their access on the left, their roles on the right */}
-            <div className="grid gap-4 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+            <div className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
             <div className="flex flex-col gap-4">
             {/* Who they are */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -289,7 +289,7 @@ export default function AdminUserPage() {
 
 function RoleList({ roles, onOpen }: { roles: Role[]; onOpen: (id: string) => void }) {
     return (
-        <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3">
             {roles.map(r => (
                 <button
                     key={r.id}

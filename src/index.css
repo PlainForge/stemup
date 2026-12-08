@@ -111,7 +111,12 @@ body {
   background: rgb(var(--background));
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+}
+
+/* Nothing scrolls the page sideways. iOS Safari ignores this on body alone, so html
+   gets it too; "clip" (unlike "hidden") keeps position: sticky working. */
+html, body {
+  overflow-x: clip;
 }
 
 /* ── Dark mode: neutral color overrides ── */

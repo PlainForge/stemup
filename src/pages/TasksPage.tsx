@@ -146,7 +146,7 @@ export default function TasksPage() {
                 <p className="text-gray-400 text-sm text-center py-8">Admins run roles rather than take part, so they aren't given tasks.</p>
             ) : (
                 // Wide screens: the filters in a column on the left (it stays put), the tasks filling the rest
-                <div className="grid gap-5 lg:gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+                <div className="grid grid-cols-1 gap-5 lg:gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
                     <div className="flex flex-col gap-3 lg:sticky lg:top-24">
                     {/* To do / Completed / All */}
                     {/* Each tab is as wide as its label, so the highlight always wraps the whole text */}
@@ -161,7 +161,7 @@ export default function TasksPage() {
                                 type="button"
                                 onClick={() => setView(v.key)}
                                 aria-pressed={view === v.key}
-                                className={`relative flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-colors duration-200 hover:cursor-pointer ${
+                                className={`relative flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 sm:px-3 py-2 text-sm font-semibold transition-colors duration-200 hover:cursor-pointer ${
                                     view === v.key ? "text-gray-900" : "text-gray-500 hover:text-gray-800"
                                 }`}
                             >

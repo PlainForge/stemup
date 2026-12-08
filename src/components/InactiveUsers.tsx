@@ -115,7 +115,7 @@ export default function InactiveUsers() {
 
     return (
         <div className="flex flex-col gap-6">
-            <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                 <p className="col-span-full text-sm text-gray-500">
                     Users who aren't on the global leaderboard: removed one at a time, or archived by a semester reset. Restore puts them back on it.
                 </p>
@@ -152,7 +152,7 @@ export default function InactiveUsers() {
                 ))}
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 <h2 className="col-span-full text-sm font-semibold uppercase tracking-widest text-gray-400">Archived semesters</h2>
                 {batches.length === 0 ? (
                     <p className="col-span-full text-gray-400 text-sm">No archives yet. Archives are created from the Semester Reset tool in Settings.</p>
