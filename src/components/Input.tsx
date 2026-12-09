@@ -43,7 +43,7 @@ export default function Input({size, id, name, type, placeholder, value, setValu
                 hover:border-[rgba(0,0,0,0.3)]
                 focus:border-[rgba(0,0,0,0.3)]
                 focus:outline-none
-                transition-all duration-200`}
+                transition duration-200`}
             required={required}
             maxLength={maxLength}
             autoComplete={autocomplete}

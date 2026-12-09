@@ -109,7 +109,7 @@ export default function PersonPicker({ people, value, onChange, placeholder, lab
                 aria-expanded={open}
                 aria-controls={open ? listId : undefined}
                 onClick={() => (open ? setOpen(false) : openList())}
-                className={`group flex w-full items-center gap-3 rounded-xl border ${tone === "gray" ? "bg-gray-50" : "bg-white"} ${allLabel !== undefined ? "py-2" : "py-2.5"} px-3 text-left text-sm transition-all hover:cursor-pointer focus:outline-none ${
+                className={`group flex w-full items-center gap-3 rounded-xl border ${tone === "gray" ? "bg-gray-50" : "bg-white"} ${allLabel !== undefined ? "py-2" : "py-2.5"} px-3 text-left text-sm transition hover:cursor-pointer focus:outline-none ${
                     open ? "border-blue-400 ring-4 ring-blue-500/10" : "border-gray-200 hover:border-gray-400 focus-visible:border-blue-400"
                 }`}
             >

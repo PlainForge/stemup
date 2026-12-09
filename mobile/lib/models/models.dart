@@ -335,17 +335,30 @@ class Role {
   }
 }
 
-enum TaskStatus { inProgress, almostDone }
+/// What a member set on their task (tasks.status). Only "In Progress" now; older
+/// tasks marked "Almost Done" read as In Progress too.
+enum TaskStatus { inProgress }
 
 extension TaskStatusLabel on TaskStatus {
-  String get label => this == TaskStatus.inProgress ? 'In Progress' : 'Almost Done';
+  String get label => 'In Progress';
 }
 
 TaskStatus? _status(dynamic v) => switch (v) {
-  'In Progress' => TaskStatus.inProgress,
-  'Almost Done' => TaskStatus.almostDone,
+  'In Progress' || 'Almost Done' => TaskStatus.inProgress,
   _ => null,
 };
+
+/// A task's status, the same everywhere (web too, lib/taskStatus.ts):
+/// To Do (nothing set), In Progress, or Completed (handed in for review, or approved).
+enum TaskStage { todo, inProgress, completed }
+
+extension TaskStageLabel on TaskStage {
+  String get label => switch (this) {
+    TaskStage.todo => 'To Do',
+    TaskStage.inProgress => 'In Progress',
+    TaskStage.completed => 'Completed',
+  };
+}
 
 class Task {
   final String id;
@@ -392,6 +405,13 @@ class Task {
     this.messageCount = 0,
     this.lastMessageBy = '',
   });
+
+  /// [submitted]: it has a tasksSubmitted doc still waiting for review.
+  TaskStage stage({required bool submitted}) => complete || submitted
+      ? TaskStage.completed
+      : status != null
+      ? TaskStage.inProgress
+      : TaskStage.todo;
 
   factory Task.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final m = doc.data() ?? {};
@@ -605,11 +625,15 @@ class Bug {
   final String userEmail;
   final String userId;
 
+  /// Bug reports: the app, device and screen it came from ('' on older ones)
+  final String device;
+
   final DateTime? createdAt;
 
   const Bug({
     required this.id,
     this.type = FeedbackType.bug,
+    this.device = '',
     this.createdAt,
     required this.bugTitle,
     required this.bugDesc,
@@ -627,6 +651,7 @@ class Bug {
       bugDesc: _str(m['bugDesc']),
       userEmail: _str(m['userEmail']),
       userId: _str(m['userId']),
+      device: _str(m['device']),
     );
   }
 }

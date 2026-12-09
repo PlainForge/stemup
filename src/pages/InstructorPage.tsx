@@ -191,7 +191,7 @@ export default function InstructorPage() {
                             <button
                                 key={role.id}
                                 onClick={() => openRole(role.id)}
-                                className="group h-full flex items-center justify-between gap-3 px-5 py-4 rounded-2xl border border-gray-200 bg-white hover:border-gray-400 hover:shadow-sm transition-all duration-200 text-left hover:cursor-pointer"
+                                className="group h-full flex items-center justify-between gap-3 px-5 py-4 rounded-2xl border border-gray-200 bg-white hover:border-gray-400 hover:shadow-sm transition duration-200 text-left hover:cursor-pointer"
                             >
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-2">
@@ -205,7 +205,7 @@ export default function InstructorPage() {
                                     </p>
                                     {role.purpose && <p className="text-xs text-gray-500 mt-1 line-clamp-2">{role.purpose}</p>}
                                 </div>
-                                <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition-all duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
+                                <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
                             </button>
                         );
                     })}

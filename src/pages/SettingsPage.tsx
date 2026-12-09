@@ -14,7 +14,7 @@ import ProfileImg from "../components/ProfileImg";
 import Input from "../components/Input";
 import SemesterResetModal from "../components/SemesterResetModal";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBell, faBug, faCheck, faChevronRight, faCopy, faCircleHalfStroke, faSliders, faUser, faUserGear, faUserShield, faMoon, faRightFromBracket, faSun, faWrench, faUserMinus, faTrash, faRotate } from "@fortawesome/free-solid-svg-icons";
+import { faBell, faCheck, faChevronRight, faCopy, faCircleHalfStroke, faSliders, faUser, faUserGear, faUserShield, faMoon, faRightFromBracket, faSun, faUserMinus, faTrash, faRotate } from "@fortawesome/free-solid-svg-icons";
 import Dropdown from "../components/Dropdown";
 import type { ThemeMode } from "../context/MainProvider";
 import { NOTIFICATION_TYPES, type StemRequest } from "../myDataTypes";
@@ -24,6 +24,7 @@ import { ABOUT_ME_MAX_CHARS, ABOUT_ME_MAX_WORDS, aboutMeProblem, countWords, tid
 import { AccessBadge } from "./AdminPage";
 import BackButton from "../components/BackButton";
 import DangerCard from "../components/DangerCard";
+import { FEEDBACK_LOOK } from "../lib/feedbackLook";
 
 /** A gray inset row with a title, a hint under it, and an on/off switch. */
 function SwitchRow({ label, hint, checked, onChange, disabled = false }: {
@@ -100,7 +101,7 @@ export default function Settings() {
     const admins = context?.admins ?? [];
     const themeMode = context?.themeMode ?? "system";
     const setThemeMode = context?.setThemeMode;
-    const setBugReportOpen = context?.setBugReportOpen;
+    const setFeedbackOpen = context?.setFeedbackOpen;
     const isAdmin = user ? admins.includes(user.uid) : false;
     const access = context?.access ?? "user";
 
@@ -324,7 +325,7 @@ export default function Settings() {
                                 key={sec.key}
                                 type="button"
                                 onClick={() => navigate(`/settings/${sec.key}`)}
-                                className="group flex items-center gap-4 w-full text-left px-5 py-4 rounded-2xl border border-gray-200 bg-white transition-all duration-200 hover:border-gray-400 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 hover:cursor-pointer"
+                                className="group flex items-center gap-4 w-full text-left px-5 py-4 rounded-2xl border border-gray-200 bg-white transition duration-200 hover:border-gray-400 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 hover:cursor-pointer"
                             >
                                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white">
                                     <FontAwesomeIcon icon={sec.icon} />
@@ -333,7 +334,7 @@ export default function Settings() {
                                     <span className="block font-semibold">{sec.label}</span>
                                     <span className="block text-sm text-gray-500 truncate">{sec.hint}</span>
                                 </span>
-                                <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition-all duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
+                                <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
                             </button>
                         ))}
                     </div>
@@ -389,7 +390,7 @@ export default function Settings() {
                         {/* Avatar */}
                         <div className="flex flex-col items-center gap-2 shrink-0">
                             <ProfileImg src={preview ?? undefined} alt={userData?.name} />
-                            <label className="px-3 py-1.5 bg-gray-900 text-white rounded-xl text-xs cursor-pointer hover:bg-blue-600 transition-all duration-200">
+                            <label className="px-3 py-1.5 bg-gray-900 text-white rounded-xl text-xs cursor-pointer hover:bg-blue-600 transition duration-200">
                                 Change Photo
                                 <input
                                     type="file"
@@ -634,7 +635,7 @@ export default function Settings() {
                 </>)}
 
                 {tab === "app" && (<>
-                {/* App (all screen sizes; desktop also has the floating theme/bug-report buttons) */}
+                {/* App (all screen sizes; computers also have the floating light/dark switch) */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
                     <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400 mb-5">App</h2>
                     <div className="flex flex-col gap-4">
@@ -651,12 +652,35 @@ export default function Settings() {
                                 ]}
                             />
                         </div>
-                        <div className="flex items-center justify-between bg-gray-50 border border-gray-200 px-4 py-3 rounded-xl">
-                            <span className="text-sm">{isAdmin ? "Bug reports and feature requests" : "Report a bug or request a feature"}</span>
-                            <Button onClick={() => setBugReportOpen?.(true)} color="blue" size="sm" type="button" extraClasses="flex items-center justify-center gap-2 whitespace-nowrap shrink-0">
-                                <FontAwesomeIcon icon={isAdmin ? faWrench : faBug} />
-                                {isAdmin ? "View" : "Send"}
-                            </Button>
+                        {/* Bug reports and feature requests: a big button each, each with its own popup */}
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {(["bug", "feature"] as const).map(kind => {
+                                const look = FEEDBACK_LOOK[kind];
+                                return (
+                                    <motion.button
+                                        key={kind}
+                                        type="button"
+                                        onClick={() => setFeedbackOpen?.(kind)}
+                                        whileHover={{ y: -3 }}
+                                        whileTap={{ scale: 0.97 }}
+                                        transition={{ type: "spring", stiffness: 400, damping: 26 }}
+                                        className={`group relative flex items-center gap-4 overflow-hidden rounded-2xl border px-5 py-5 text-left cursor-pointer transition-[border-color,box-shadow] duration-200 hover:shadow-lg ${
+                                            kind === "bug"
+                                                ? "border-red-200 bg-gradient-to-br from-red-50 to-white/0 hover:border-red-300 hover:shadow-red-500/10 dark:border-red-500/25 dark:from-red-500/10"
+                                                : "border-amber-200 bg-gradient-to-br from-amber-50 to-white/0 hover:border-amber-300 hover:shadow-amber-500/10 dark:border-amber-500/25 dark:from-amber-500/10"
+                                        }`}
+                                    >
+                                        <span className={`flex size-12 shrink-0 items-center justify-center rounded-2xl text-xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 ${look.tile}`}>
+                                            <FontAwesomeIcon icon={look.icon} />
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block text-lg font-bold leading-tight">{isAdmin ? look.adminTitle : look.title}</span>
+                                            <span className="mt-0.5 block text-sm text-gray-500">{isAdmin ? look.adminHint : look.hint}</span>
+                                        </span>
+                                        <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition-[transform,color] duration-200 group-hover:translate-x-1 group-hover:text-gray-500" />
+                                    </motion.button>
+                                );
+                            })}
                         </div>
                         {/* Admins only: an email for every new report */}
                         {isAdmin && (

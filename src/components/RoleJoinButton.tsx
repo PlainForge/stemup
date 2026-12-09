@@ -73,7 +73,7 @@ export default function JoinButton({ role } : JoinProps) {
         });
     });
 
-    const pill = "group/join inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-all duration-200 hover:cursor-pointer disabled:opacity-60 disabled:cursor-wait active:scale-95";
+    const pill = "group/join inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition duration-200 hover:cursor-pointer disabled:opacity-60 disabled:cursor-wait active:scale-95";
 
     if (isMember) {
         return (

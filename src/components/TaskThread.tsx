@@ -92,7 +92,7 @@ function ThreadWindow({ task, isDoer, onClose }: { task: Task; isDoer: boolean; 
                 aria-modal="true"
                 aria-label={`Questions about ${task.title}`}
                 onClick={e => e.stopPropagation()}
-                className={`flex h-[85dvh] sm:h-[75vh] w-full sm:max-w-xl lg:max-w-2xl flex-col gap-3 rounded-t-3xl sm:rounded-3xl bg-gray-50 p-4 shadow-xl transition-all duration-200 ${
+                className={`flex h-[85dvh] sm:h-[75vh] w-full sm:max-w-xl lg:max-w-2xl flex-col gap-3 rounded-t-3xl sm:rounded-3xl bg-gray-50 p-4 shadow-xl transition duration-200 ${
                     entered ? "translate-y-0 opacity-100 sm:scale-100" : "translate-y-6 opacity-0 sm:scale-95"
                 }`}
             >

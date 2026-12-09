@@ -25,7 +25,7 @@ export default function PrivacyPolicyPage() {
                         <li>An &quot;About Me&quot; bio, if you choose to write one (200 words at most)</li>
                         <li>App activity: tasks assigned and completed, points earned, and which roles/teams you belong to (and, for Instructors, the roles you run and how many tasks you&apos;ve given)</li>
                         <li>Messages you send in a role&apos;s group chat or in a task&apos;s questions, if those are turned on for your role (see &quot;Messages&quot; below)</li>
-                        <li>Bug reports and feature requests you choose to send, including the text you write, your email address and your account ID</li>
+                        <li>Bug reports and feature requests you choose to send, including the text you write, your email address and your account ID. Bug reports also include the kind of app, device and browser you were using and your screen size, to help find the problem</li>
                         <li>Your settings, such as your notification choices and which roles show on your Home page and profile</li>
                         <li>If you turn on push notifications, a push token for each device you use</li>
                     </ul>

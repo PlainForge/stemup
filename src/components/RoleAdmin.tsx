@@ -14,7 +14,7 @@ import Input from "./Input";
 import { Alert } from "./PhraseAlert";
 import ProfileImg from "./ProfileImg";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowRightArrowLeft, faArrowUpWideShort, faCalendar, faCalendarDays, faChevronRight, faComments, faLock, faPalette, faRotate, faTrash, faCircleCheck, faCircleDot, faClock, faFlagCheckered, faInbox, faMagnifyingGlass, faPen, faPersonRunning, faRotateLeft, faTrashCan, faTriangleExclamation, faUserPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowRightArrowLeft, faArrowUpWideShort, faCalendar, faCalendarDays, faChevronRight, faComments, faLock, faPalette, faRotate, faTrash, faClock, faInbox, faMagnifyingGlass, faPen, faRotateLeft, faTrashCan, faTriangleExclamation, faUserPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
 import PersonPicker from "./PersonPicker";
 import Dropdown from "./Dropdown";
 import DatePicker from "./DatePicker";
@@ -29,6 +29,7 @@ import InstructorCard from "./InstructorCard";
 import { GLOBAL_ROLE_ID } from "../lib/firebaseService";
 import TaskThreadButton from "./TaskThread";
 import DangerCard from "./DangerCard";
+import { TASK_STAGES, stageInfo, taskStage, type TaskStage } from "../lib/taskStatus";
 
 /** Today as "YYYY-MM-DD" in local time (the earliest due date for a new task) */
 function todayKey(): string {
@@ -135,7 +136,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
     const [phrase4, setPhrase4] = useState(""); // Sent task phrase
     const showInGlobal = role.showInGlobalLeaderboard ?? false;
     const [allTasks, setAllTasks] = useState<Task[]>([]);
-    const [taskFilter, setTaskFilter] = useState<"all" | "pending" | "done" | "submitted">("all");
+    const [taskFilter, setTaskFilter] = useState<"all" | "submitted" | TaskStage>("all");
     const [taskSearch, setTaskSearch] = useState("");
     // Only this member's tasks ("" for everyone)
     const [taskMember, setTaskMember] = useState("");
@@ -1108,17 +1109,22 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             </div>
                         </div>
                         <div className="flex gap-2 flex-wrap col-span-full">
-                            {(["all", "submitted", "pending", "done"] as const).map((f) => (
+                            {([
+                                { key: "all", label: "All" },
+                                { key: "submitted", label: "To review" },
+                                ...TASK_STAGES.map(s => ({ key: s.key, label: s.label })),
+                            ] as const).map((f) => (
                                 <button
-                                    key={f}
-                                    onClick={() => setTaskFilter(f)}
-                                    className={`px-3 py-1 rounded-full text-xs font-semibold capitalize transition-colors hover:cursor-pointer ${
-                                        taskFilter === f
+                                    key={f.key}
+                                    type="button"
+                                    onClick={() => setTaskFilter(f.key)}
+                                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors hover:cursor-pointer ${
+                                        taskFilter === f.key
                                             ? "bg-blue-600 text-white"
                                             : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                                     }`}
                                 >
-                                    {f}
+                                    {f.label}
                                 </button>
                             ))}
                         </div>
@@ -1162,11 +1168,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                     })() : (() => {
                         const filtered = allTasks.filter(t => {
                             const hasSubmission = allSubmitted.some(s => s.id === t.id && !s.complete);
-                            const matchesFilter =
-                                taskFilter === "all" ? true :
-                                taskFilter === "done" ? t.complete :
-                                taskFilter === "pending" ? !t.complete && !hasSubmission :
-                                !t.complete;
+                            const matchesFilter = taskFilter === "all" || taskStage(t, hasSubmission) === taskFilter;
                             if (!matchesFilter) return false;
                             if (taskMonthFilter !== "all") {
                                 const [y, m] = taskMonthFilter.split("-").map(Number);
@@ -1187,8 +1189,8 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                     const overdue = taskIsOverdue(task);
                                     const daysLeft = daysUntilDeleteAt(task);
                                     const declines = task.declineCount ?? 0;
-                                    const tone: TaskTone = task.complete ? "green" : submission ? "amber" : overdue ? "red"
-                                        : task.status === "Almost Done" ? "orange" : task.status === "In Progress" ? "blue" : "gray";
+                                    const stage = taskStage(task, !!submission);
+                                    const tone: TaskTone = task.complete ? "green" : submission ? "amber" : overdue ? "red" : stage === "inProgress" ? "blue" : "gray";
                                     const due = task.dueDate && !task.complete && !submission ? dueInfo(task.dueDate) : null;
                                     return (
                                     <motion.div key={task.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
@@ -1197,11 +1199,8 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                         <TaskDescription text={task.description} />
                                         {assignee(task.assignedTo, task.assignedName, task.createdOn ? `Given ${shortDateTime(task.createdOn)}` : undefined)}
                                         <ChipRow>
-                                            {task.complete ? <Chip tone="green" icon={faCircleCheck}>Done</Chip>
-                                                : submission ? <Chip tone="amber" icon={faInbox}>Submitted {shortDateTime(submission.submission)}</Chip>
-                                                : task.status === "In Progress" ? <Chip tone="blue" icon={faPersonRunning}>In Progress</Chip>
-                                                : task.status === "Almost Done" ? <Chip tone="orange" icon={faFlagCheckered}>Almost Done</Chip>
-                                                : <Chip icon={faCircleDot}>Not started</Chip>}
+                                            {(() => { const s = stageInfo(stage); return <Chip tone={s.tone} icon={s.icon}>{s.label}</Chip>; })()}
+                                            {submission && <Chip tone="amber" icon={faInbox}>To review · {shortDateTime(submission.submission)}</Chip>}
                                             {due && <Chip tone={due.tone} icon={faCalendarDays}>{due.label}</Chip>}
                                             {overdue && !submission && (
                                                 <Chip tone="red" icon={faTriangleExclamation}>
@@ -1326,7 +1325,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             type="button"
                             // Each member has their own page: stats, tasks in this role, edit and kick
                             onClick={() => navigate(`${pathname.replace(/\/+$/, "")}/members/${m.uid}`)}
-                            className="group flex items-center gap-3 w-full text-left px-4 py-3 rounded-2xl border border-gray-200 bg-white transition-all duration-200 hover:border-gray-400 hover:shadow-sm hover:cursor-pointer"
+                            className="group flex items-center gap-3 w-full text-left px-4 py-3 rounded-2xl border border-gray-200 bg-white transition duration-200 hover:border-gray-400 hover:shadow-sm hover:cursor-pointer"
                             initial={{ x: -10, opacity: 0 }}
                             animate={{ x: 0, opacity: 1 }}
                         >
@@ -1335,7 +1334,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                 <p className="font-medium truncate">{m.name}</p>
                                 <p className="text-xs text-gray-400">{m.points ?? 0} pts · {m.taskCompleted ?? 0} tasks</p>
                             </div>
-                            <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition-all duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
+                            <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
                         </motion.button>
                     ))}</div>}
                 </motion.div>
@@ -1374,7 +1373,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                             </p>
                                         </div>
                                     </div>
-                                    <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition-all duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
+                                    <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
                                 </button>
                             );
                         })}
@@ -1462,7 +1461,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                 key={sec.key}
                                 type="button"
                                 onClick={() => setConfigSection(sec.key)}
-                                className={`group flex items-center gap-4 w-full text-left px-5 py-4 rounded-2xl border bg-white transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 hover:cursor-pointer ${
+                                className={`group flex items-center gap-4 w-full text-left px-5 py-4 rounded-2xl border bg-white transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 hover:cursor-pointer ${
                                     sec.danger ? "border-red-100 hover:border-red-300" : "border-gray-200 hover:border-gray-400"
                                 }`}
                             >
@@ -1481,7 +1480,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                     <span className={`block font-semibold ${sec.danger ? "text-red-600 dark:text-red-400" : ""}`}>{sec.label}</span>
                                     <span className="block text-sm text-gray-500 truncate">{sec.hint}</span>
                                 </span>
-                                <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition-all duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
+                                <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
                             </button>
                         ))}
                     </motion.div>

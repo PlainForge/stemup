@@ -498,7 +498,7 @@ class Db {
   // ── Tasks (member side) ────────────────────────────────────────────────
 
   static Future<void> setTaskStatus(String taskId, TaskStatus? status) =>
-      _task(taskId).update({'status': status == null ? '' : status.label});
+      _task(taskId).update({'status': status == null ? FieldValue.delete() : status.label});
 
   static Future<void> requestExtension(String taskId) => _task(taskId).update({'extensionRequested': true});
 
@@ -985,12 +985,14 @@ class Db {
     required String desc,
     required String email,
     required String uid,
+    String? device,
   }) => _db.collection('bugs').add({
     'type': type.name,
     'bugTitle': title,
     'bugDesc': desc,
     'userEmail': email,
     'userId': uid,
+    'device': ?device,
     'createdAt': Timestamp.now(),
   });
 

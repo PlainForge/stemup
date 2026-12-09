@@ -259,7 +259,7 @@ export default function RolesSelectorPage() {
                             onClick={() => setCreateOpen(true)}
                             aria-label={isAdmin ? "Create a role" : "Request a new role"}
                             title={isAdmin ? "Create a role" : "Request a new role"}
-                            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow active:scale-95 hover:cursor-pointer"
+                            className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm transition duration-200 hover:bg-blue-700 hover:shadow active:scale-95 hover:cursor-pointer"
                         >
                             <FontAwesomeIcon icon={faPlus} />
                         </button>
@@ -298,7 +298,7 @@ export default function RolesSelectorPage() {
                             key={role.id}
                             // Members can click anywhere on the card to enter; others use the text on the right
                             onClick={isMember ? () => navigate(`/roles/${role.id}`) : undefined}
-                            className={`group relative flex items-center gap-4 px-5 py-4 rounded-2xl border transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 ${
+                            className={`group relative flex items-center gap-4 px-5 py-4 rounded-2xl border transition duration-200 hover:shadow-md hover:-translate-y-0.5 ${
                                 isMember ? "hover:cursor-pointer active:translate-y-0" : ""
                             } ${
                                 isActive
@@ -313,7 +313,8 @@ export default function RolesSelectorPage() {
                                     {incompletePerRole[role.id]}
                                 </span>
                             )}
-                            {/* The role's own icon; filled in, with a star, for your default role */}
+                            {/* The role's own icon; filled in, with a star, for your default role. The badge
+                                in its corner says who can join: a globe (public) or a lock (invite only). */}
                             <span className="relative shrink-0 transition-transform duration-200 group-hover:scale-105">
                                 <RoleIcon role={role} solid={isActive} />
                                 {isActive && (
@@ -321,20 +322,20 @@ export default function RolesSelectorPage() {
                                         <FontAwesomeIcon icon={faStar} className="text-[9px]" />
                                     </span>
                                 )}
+                                <span
+                                    role="img"
+                                    aria-label={role.inviteOnly ? "Invite only" : "Public"}
+                                    title={role.inviteOnly ? "Invite only: hidden from the Roles page, people join by invitation" : "Public: anyone can find this role and ask to join"}
+                                    className={`absolute -bottom-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full text-white ring-2 shadow-sm ${
+                                        isActive ? "ring-blue-50 dark:ring-gray-900" : "ring-white dark:ring-gray-900"
+                                    } ${role.inviteOnly ? "bg-gray-600 dark:bg-gray-500" : "bg-green-600"}`}
+                                >
+                                    <FontAwesomeIcon icon={role.inviteOnly ? faLock : faEarthAmericas} className="text-[9px]" />
+                                </span>
                             </span>
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
                                     <p className="font-semibold truncate">{role.name}</p>
-                                    {/* Whether anyone can ask to join, or only people who are invited */}
-                                    {role.inviteOnly ? (
-                                        <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600" title="Hidden from the Roles page: people join by invitation">
-                                            <FontAwesomeIcon icon={faLock} className="text-[9px]" />Invite only
-                                        </span>
-                                    ) : (
-                                        <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300" title="Anyone can find this role and ask to join">
-                                            <FontAwesomeIcon icon={faEarthAmericas} className="text-[9px]" />Public
-                                        </span>
-                                    )}
                                     {canManageRole(role, user.uid, admins, instructors) && ((requestsPerRole[role.id] || 0) + (submittedPerRole[role.id] || 0)) > 0 && (
                                         <span className="relative flex size-2.5 shrink-0">
                                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75"></span>

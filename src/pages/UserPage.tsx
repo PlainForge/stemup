@@ -121,7 +121,7 @@ export default function UserPage() {
                 type="button"
                 onClick={() => navigate(`/instructor/roles/${r.id}/members/${uid}`)}
                 title={`Edit ${name}'s points and tasks in ${r.name}`}
-                className={`${base} transition-all duration-200 hover:border-gray-400 hover:shadow-sm hover:cursor-pointer`}
+                className={`${base} transition duration-200 hover:border-gray-400 hover:shadow-sm hover:cursor-pointer`}
             >
                 {body}
             </button>

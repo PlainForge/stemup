@@ -474,7 +474,8 @@ class _RoleRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                // The role's own icon; filled in, with a star, for your current role
+                // The role's own icon; filled in, with a star, for your current role. The badge
+                // in its corner says who can join: a globe (public) or a lock (invite only).
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -494,6 +495,14 @@ class _RoleRow extends StatelessWidget {
                           child: Icon(FontAwesomeIcons.star.data, size: 8, color: const Color(0xFFFFFFFF)),
                         ),
                       ),
+                    Positioned(
+                      bottom: -6,
+                      right: -6,
+                      child: _AccessBadge(
+                        inviteOnly: role.inviteOnly,
+                        ring: isCurrent ? Palette.resolve(context, Palette.blue50) : Palette.card(context),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(width: 14),
@@ -512,9 +521,6 @@ class _RoleRow extends StatelessWidget {
                               style: TextStyle(fontWeight: FontWeight.w600, color: Palette.label(context)),
                             ),
                           ),
-                          // Whether anyone can ask to join, or only people who are invited
-                          const SizedBox(width: 6),
-                          _AccessChip(inviteOnly: role.inviteOnly),
                           if (needsAttention) ...[const SizedBox(width: 8), const PingDot(size: 10)],
                         ],
                       ),
@@ -540,30 +546,29 @@ class _RoleRow extends StatelessWidget {
   }
 }
 
-/// "Public" (green) or "Invite only" (gray) next to a role's name.
-class _AccessChip extends StatelessWidget {
-  const _AccessChip({required this.inviteOnly});
+/// A globe (public: anyone can find it and ask to join) or a lock (invite only),
+/// in the corner of a role's icon.
+class _AccessBadge extends StatelessWidget {
+  const _AccessBadge({required this.inviteOnly, required this.ring});
 
   final bool inviteOnly;
 
+  /// The card behind it, so the badge looks cut out of the icon
+  final Color ring;
+
   @override
   Widget build(BuildContext context) {
-    final dark = Palette.isDark(context);
-    final fg = inviteOnly ? Palette.secondary(context) : (dark ? const Color(0xFF86EFAC) : const Color(0xFF15803D));
-    final bg = inviteOnly ? Palette.resolve(context, Palette.gray100) : const Color(0xFF22C55E).withValues(alpha: dark ? .15 : .1);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon((inviteOnly ? FontAwesomeIcons.lock : FontAwesomeIcons.earthAmericas).data, size: 8, color: fg),
-          const SizedBox(width: 4),
-          Text(
-            inviteOnly ? 'Invite only' : 'Public',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
-          ),
-        ],
+    return Semantics(
+      label: inviteOnly ? 'Invite only' : 'Public',
+      child: Container(
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(
+          color: inviteOnly ? const Color(0xFF4B5563) : Palette.green600,
+          shape: BoxShape.circle,
+          border: Border.all(color: ring, width: 2),
+        ),
+        child: Icon((inviteOnly ? FontAwesomeIcons.lock : FontAwesomeIcons.earthAmericas).data, size: 8, color: const Color(0xFFFFFFFF)),
       ),
     );
   }

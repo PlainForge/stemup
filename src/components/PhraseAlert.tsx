@@ -24,7 +24,7 @@ export function Alert({value, setValue}:AlertProps) {
             initial={{opacity:0}}
             animate={{opacity:1}}
             exit={{opacity:0}}
-            className={display ? "block transition-all duration-200" : "hidden transition-all duration-200"}
+            className={display ? "block transition duration-200" : "hidden transition duration-200"}
         >
             {value}
         </motion.div>

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { MainContext } from './MainContext';
 import { firebaseAuthService } from '../lib/firebaseService';
 import type { User } from 'firebase/auth';
-import { type AccessLevel, type Role, type StemRequest, type UserData } from '../myDataTypes';
+import { type AccessLevel, type FeedbackType, type Role, type StemRequest, type UserData } from '../myDataTypes';
 import { isRoleChange, roleOwner } from '../lib/roleService';
 import { collection, deleteField, doc, onSnapshot, updateDoc, type FieldValue } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
@@ -38,8 +38,9 @@ export interface MainContextType {
     setDark: React.Dispatch<React.SetStateAction<boolean>>;
     themeMode: ThemeMode;
     setThemeMode: React.Dispatch<React.SetStateAction<ThemeMode>>;
-    bugReportOpen: boolean;
-    setBugReportOpen: React.Dispatch<React.SetStateAction<boolean>>;
+    /** The bug report or feature request popup that's open (from Settings > App) */
+    feedbackOpen: FeedbackType | null;
+    setFeedbackOpen: React.Dispatch<React.SetStateAction<FeedbackType | null>>;
 }
 
 /** "system" follows the device's light/dark setting */
@@ -87,7 +88,7 @@ export default function MainProvider({ children }: { children: React.ReactNode }
         const next = typeof value === "function" ? value(dark) : value;
         setThemeMode(next ? "dark" : "light");
     }, [dark]);
-    const [bugReportOpen, setBugReportOpen] = useState(false);
+    const [feedbackOpen, setFeedbackOpen] = useState<FeedbackType | null>(null);
 
     useEffect(() => {
         if (dark) {
@@ -294,8 +295,8 @@ export default function MainProvider({ children }: { children: React.ReactNode }
     }, [user]);
 
     const val = useMemo(
-        () => ({ user, setUser, loading, setLoading, userData, setUserData, admins, instructors, access, adminRequestCount, instructedRoles, instructorRequestCount, needsVerification, justLoggedIn, setJustLoggedIn, showAccount, setShowAccount, roleNotification, setRoleNotification, dark, setDark, themeMode, setThemeMode, bugReportOpen, setBugReportOpen }),
-        [user, loading, userData, admins, instructors, access, adminRequestCount, instructedRoles, instructorRequestCount, needsVerification, justLoggedIn, showAccount, roleNotification, dark, setDark, themeMode, bugReportOpen]
+        () => ({ user, setUser, loading, setLoading, userData, setUserData, admins, instructors, access, adminRequestCount, instructedRoles, instructorRequestCount, needsVerification, justLoggedIn, setJustLoggedIn, showAccount, setShowAccount, roleNotification, setRoleNotification, dark, setDark, themeMode, setThemeMode, feedbackOpen, setFeedbackOpen }),
+        [user, loading, userData, admins, instructors, access, adminRequestCount, instructedRoles, instructorRequestCount, needsVerification, justLoggedIn, showAccount, roleNotification, dark, setDark, themeMode, feedbackOpen]
     );
 
     return (

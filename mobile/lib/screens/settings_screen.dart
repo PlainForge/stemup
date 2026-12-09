@@ -360,16 +360,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
               ),
-              _InsetRow(
-                label: app.isAdmin ? 'Bugs and feature requests' : 'Report a bug or request a feature',
-                action: AppButton(
-                  label: app.isAdmin ? 'View' : 'Send',
-                  icon: (app.isAdmin ? FontAwesomeIcons.wrench : FontAwesomeIcons.bug).data,
-                  style: AppButtonStyle.gray,
-                  size: AppButtonSize.sm,
-                  onPressed: () => showBugReportSheet(context),
-                ),
-              ),
+              // Bug reports and feature requests: a big button each, each with its own popup
+              const FeedbackButtons(),
               // Admins only: an email for every new report
               if (app.isAdmin)
                 _InsetRow(

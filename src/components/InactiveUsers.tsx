@@ -160,7 +160,7 @@ export default function InactiveUsers() {
                     <button
                         key={batch.id}
                         onClick={() => navigate(`/admin/inactive/${batch.id}`)}
-                        className="flex items-center justify-between px-5 py-4 rounded-2xl border border-gray-200 bg-white hover:border-gray-400 hover:shadow-sm transition-all duration-200 text-left hover:cursor-pointer"
+                        className="flex items-center justify-between px-5 py-4 rounded-2xl border border-gray-200 bg-white hover:border-gray-400 hover:shadow-sm transition duration-200 text-left hover:cursor-pointer"
                     >
                         <div className="flex items-center gap-3">
                             <div className="size-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-400">

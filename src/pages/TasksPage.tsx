@@ -15,8 +15,8 @@ import Loading from "./Loading";
 import Dropdown from "../components/Dropdown";
 import MemberTaskCard from "../components/MemberTaskCard";
 import RoleIcon from "../components/RoleIcon";
+import { TASK_STAGES, taskStage, type TaskStage } from "../lib/taskStatus";
 
-type View = "todo" | "completed" | "all";
 type DueFilter = "any" | "overdue" | "week" | "none";
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -45,7 +45,7 @@ export default function TasksPage() {
     const [assigners, setAssigners] = useState<Record<string, string>>({});
     const [seen, setSeen] = useState<Set<string>>(new Set());
 
-    const [view, setView] = useState<View>("todo");
+    const [view, setView] = useState<TaskStage>("todo");
     const [search, setSearch] = useState("");
     const [roleFilter, setRoleFilter] = useState("all");
     const [byFilter, setByFilter] = useState("all");
@@ -100,12 +100,13 @@ export default function TasksPage() {
         try { localStorage.setItem(`stemup_seen_tasks_${user.uid}`, JSON.stringify([...next])); } catch { /* no storage */ }
     };
 
-    const todoCount = mine.filter(t => !t.complete).length;
-    const doneCount = mine.length - todoCount;
+    const stageOf = (t: Task) => taskStage(t, submittedIds.has(t.id));
+    const counts: Record<TaskStage, number> = { todo: 0, inProgress: 0, completed: 0 };
+    mine.forEach(t => { counts[stageOf(t)]++; });
     const q = search.trim().toLowerCase();
     const now = Date.now();
     const shown = mine
-        .filter(t => view === "all" || (view === "todo" ? !t.complete : t.complete))
+        .filter(t => stageOf(t) === view)
         .filter(t => roleFilter === "all" || t.roleId === roleFilter)
         .filter(t => byFilter === "all" || (byFilter === "none" ? !t.assignedBy : t.assignedBy === byFilter))
         .filter(t => {
@@ -146,22 +147,18 @@ export default function TasksPage() {
                 <p className="text-gray-400 text-sm text-center py-8">Admins run roles rather than take part, so they aren't given tasks.</p>
             ) : (
                 // Wide screens: the filters in a column on the left (it stays put), the tasks filling the rest
-                <div className="grid grid-cols-1 gap-5 lg:gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+                <div className="grid grid-cols-1 gap-5 lg:gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
                     <div className="flex flex-col gap-3 lg:sticky lg:top-24">
-                    {/* To do / Completed / All */}
-                    {/* Each tab is as wide as its label, so the highlight always wraps the whole text */}
-                    <div className="flex gap-1 rounded-2xl bg-gray-100 p-1">
-                        {([
-                            { key: "todo", label: "To Do", count: todoCount },
-                            { key: "completed", label: "Completed", count: doneCount },
-                            { key: "all", label: "All", count: mine.length },
-                        ] as const).map(v => (
+                    {/* To Do / In Progress / Completed. Each tab is as wide as its label, so the highlight always wraps the whole text */}
+                    {/* Wide screens: one full-width row per status down the sidebar, so every label reads in full */}
+                    <div className="flex gap-1 rounded-2xl bg-gray-100 p-1 lg:flex-col lg:p-1.5">
+                        {TASK_STAGES.map(s => ({ key: s.key, label: s.label, count: counts[s.key] })).map(v => (
                             <button
                                 key={v.key}
                                 type="button"
                                 onClick={() => setView(v.key)}
                                 aria-pressed={view === v.key}
-                                className={`relative flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 sm:px-3 py-2 text-sm font-semibold transition-colors duration-200 hover:cursor-pointer ${
+                                className={`relative flex flex-auto min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 sm:px-3 py-2 text-[13px] min-[400px]:text-sm font-semibold lg:justify-start lg:gap-3 lg:px-3.5 lg:py-2.5 transition-colors duration-200 hover:cursor-pointer ${
                                     view === v.key ? "text-gray-900" : "text-gray-500 hover:text-gray-800"
                                 }`}
                             >
@@ -173,8 +170,9 @@ export default function TasksPage() {
                                         transition={{ type: "spring", stiffness: 500, damping: 38 }}
                                     />
                                 )}
-                                <span className="relative">{v.label}</span>
-                                <span className={`relative min-w-5 rounded-full px-1.5 text-xs transition-colors duration-200 ${view === v.key ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-600"}`}>{v.count}</span>
+                                <FontAwesomeIcon icon={TASK_STAGES.find(s => s.key === v.key)!.icon} className={`relative hidden lg:inline w-4 shrink-0 text-xs ${view === v.key ? "text-blue-600 dark:text-blue-400" : "text-gray-400"}`} />
+                                <span className="relative truncate lg:flex-1 lg:text-left">{v.label}</span>
+                                <span className={`relative min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums lg:min-w-6 lg:py-0.5 transition-colors duration-200 ${view === v.key ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-600"}`}>{v.count}</span>
                             </button>
                         ))}
                     </div>
@@ -253,7 +251,7 @@ export default function TasksPage() {
                                     </button>
                                 )}
                             </p>
-                            <div className="w-48 lg:w-40">
+                            <div className="w-48 lg:w-44 xl:w-48">
                                 <Dropdown
                                     label="Sort"
                                     fullWidth
@@ -278,7 +276,7 @@ export default function TasksPage() {
                         <p className="text-gray-400 text-sm text-center py-8">Loading tasks...</p>
                     ) : shown.length === 0 ? (
                         <p className="text-gray-400 text-sm text-center py-10">
-                            {mine.length === 0 ? "You haven't been given any tasks yet." : filtersOn ? "No tasks match these filters." : view === "todo" ? "You're all caught up!" : "Nothing here yet."}
+                            {mine.length === 0 ? "You haven't been given any tasks yet." : filtersOn ? "No tasks match these filters." : view === "todo" ? "Nothing to start. You're all caught up!" : view === "inProgress" ? "Nothing in progress right now." : "Nothing completed yet."}
                         </p>
                     ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3">

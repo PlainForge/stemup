@@ -40,7 +40,7 @@ export default function Button({size, type, color, extraClasses, children, onCli
                 py-2 rounded-xl
                 hover:cursor-pointer
                 hover:rounded-lg
-                transition-all duration-200 ease-in-out
+                transition-[color,background-color,border-color,box-shadow,border-radius,transform] duration-200
                 ${extraClasses}
             `}
             disabled={disabled}

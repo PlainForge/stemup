@@ -43,7 +43,7 @@ export default function ConfirmHost() {
             <div
                 role="alertdialog"
                 aria-modal="true"
-                className={`w-full max-w-xs bg-white rounded-2xl shadow-xl p-6 flex flex-col gap-4 text-center transition-all duration-150 ${
+                className={`w-full max-w-xs bg-white rounded-2xl shadow-xl p-6 flex flex-col gap-4 text-center transition duration-150 ${
                     entered ? "opacity-100 scale-100" : "opacity-0 scale-95"
                 }`}
                 onClick={(e) => e.stopPropagation()}

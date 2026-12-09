@@ -52,7 +52,7 @@ export default function App() {
   // bar, instead of leaving them floating over whatever page you land on.
   useEffect(() => {
     context?.setShowAccount(null);
-    context?.setBugReportOpen(false);
+    context?.setFeedbackOpen(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-run on route change
   }, [location.pathname]);
 

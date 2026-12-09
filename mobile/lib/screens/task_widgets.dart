@@ -13,11 +13,13 @@ import '../state/app_state.dart';
 import '../theme/palette.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
+import '../widgets/dialogs.dart';
 import '../widgets/select_field.dart';
 
 enum TaskSort { newest, oldest, az, za }
 
-enum TaskStatusFilter { all, incomplete, complete }
+/// All, or one of the three statuses
+enum TaskStatusFilter { all, todo, inProgress, completed }
 
 /// Filter state lives in the parent so it survives switching tabs.
 class TaskFilters {
@@ -144,8 +146,8 @@ class MemberTasks extends StatelessWidget {
     final q = filters.query;
     final visible = filters.sorted(
       tasks.where((t) {
-        if (filters.status == TaskStatusFilter.complete && !t.complete) return false;
-        if (filters.status == TaskStatusFilter.incomplete && t.complete) return false;
+        final stage = t.stage(submitted: submittedIds.contains(t.id));
+        if (filters.status != TaskStatusFilter.all && filters.status.name != stage.name) return false;
         if (!filters.matchesMonth(t.createdOn)) return false;
         return q.isEmpty || t.title.toLowerCase().contains(q) || t.description.toLowerCase().contains(q);
       }),
@@ -165,8 +167,9 @@ class MemberTasks extends StatelessWidget {
           extra: ChipGroup<TaskStatusFilter>(
             options: const [
               (TaskStatusFilter.all, 'All'),
-              (TaskStatusFilter.incomplete, 'Not Completed'),
-              (TaskStatusFilter.complete, 'Completed'),
+              (TaskStatusFilter.todo, 'To Do'),
+              (TaskStatusFilter.inProgress, 'In Progress'),
+              (TaskStatusFilter.completed, 'Completed'),
             ],
             selected: filters.status,
             onChanged: (s) {
@@ -324,15 +327,32 @@ class MemberTaskCard extends StatefulWidget {
 }
 
 class _MemberTaskCardState extends State<MemberTaskCard> {
-  bool _submitting = false;
+  /// The status being saved (shows a spinner on it)
+  TaskStage? _busy;
 
-  Future<void> _submit() async {
-    setState(() => _submitting = true);
+  Future<void> _pick(TaskStage next) async {
+    final t = widget.task;
+    if (_busy != null) return;
+    if (next == TaskStage.completed) {
+      final ok = await confirmDialog(
+        context,
+        title: 'Mark as completed?',
+        message: '"${t.title}" goes to your instructor to approve. Once they do, you get its ${t.points} point${t.points == 1 ? '' : 's'}.',
+        confirmLabel: 'Completed',
+      );
+      if (!ok || !mounted) return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() => _busy = next);
     try {
-      await Db.submitTask(widget.task);
-      HapticFeedback.mediumImpact();
+      if (next == TaskStage.completed) {
+        await Db.submitTask(t);
+        HapticFeedback.mediumImpact();
+      } else {
+        await Db.setTaskStatus(t.id, next == TaskStage.inProgress ? TaskStatus.inProgress : null);
+      }
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
@@ -348,7 +368,7 @@ class _MemberTaskCardState extends State<MemberTaskCard> {
     final overdue = t.isOverdue;
     final daysLeft = t.daysUntilDeletion;
     final isNew = !t.complete && !widget.submitted && !app.seenTaskIds.contains(t.id);
-    const statuses = <TaskStatus?>[null, TaskStatus.inProgress, TaskStatus.almostDone];
+    final stage = t.stage(submitted: widget.submitted);
 
     return GestureDetector(
       // The web marks a task seen on hover; on a phone, touching the card does it
@@ -380,55 +400,117 @@ class _MemberTaskCardState extends State<MemberTaskCard> {
               ],
             ),
           if (t.dueDate != null && !t.complete && !overdue) Muted('Due: ${dayLabel.format(t.dueDate!)}', size: 12, color: Palette.gray400),
-          if (!t.complete && !overdue && !widget.submitted)
-            SelectField<int>(
-              title: 'Status',
-              value: statuses.indexOf(t.status),
-              options: [
-                (value: 0, label: 'Not started', icon: FontAwesomeIcons.circle.data),
-                (value: 1, label: 'In Progress', icon: FontAwesomeIcons.personRunning.data),
-                (value: 2, label: 'Almost Done', icon: FontAwesomeIcons.flagCheckered.data),
-              ],
-              onChanged: (i) => Db.setTaskStatus(t.id, statuses[i]),
-            ),
-          if (!overdue) _doneButton(context, t),
+          // To Do / In Progress / Completed. Completed hands it in, so it locks after;
+          // overdue tasks lock until an extension is given.
+          TaskStageControl(
+            stage: stage,
+            busy: _busy,
+            locked: stage == TaskStage.completed || (overdue && !widget.submitted),
+            onPick: _pick,
+          ),
+          if (stage == TaskStage.completed)
+            Center(child: _small(t.complete ? 'Approved' : 'Waiting for approval', t.complete ? Palette.green600 : Palette.amber700)),
           if (TaskThreadButton.shows(app, t)) TaskThreadButton(task: t),
         ],
       ),
     );
   }
+}
 
-  // TaskDoneButton.tsx
-  Widget _doneButton(BuildContext context, Task t) {
-    Widget box(String text, {Color? fill}) => Container(
-      padding: const EdgeInsets.all(8),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: fill ?? Palette.separator(context), width: 2),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Palette.label(context)),
-      ),
-    );
+/// To Do / In Progress / Completed as one segmented control, with a pill that
+/// slides to the picked status (TaskStatusControl.tsx on the web).
+class TaskStageControl extends StatelessWidget {
+  const TaskStageControl({super.key, required this.stage, required this.onPick, this.busy, this.locked = false});
 
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 250),
-      child: t.complete
-          ? KeyedSubtree(
-              key: const ValueKey('done'),
-              child: box('Completed', fill: Palette.green500),
-            )
-          : widget.submitted
-          ? KeyedSubtree(key: const ValueKey('wait'), child: box('Waiting for approval...'))
-          : AppButton(
-              key: const ValueKey('btn'),
-              label: _submitting ? 'Submitting...' : 'Done',
-              size: AppButtonSize.full,
-              onPressed: _submitting ? null : _submit,
+  final TaskStage stage;
+  final TaskStage? busy;
+  final bool locked;
+  final ValueChanged<TaskStage> onPick;
+
+  static const _icons = {
+    TaskStage.todo: FontAwesomeIcons.circle,
+    TaskStage.inProgress: FontAwesomeIcons.personRunning,
+    TaskStage.completed: FontAwesomeIcons.circleCheck,
+  };
+
+  Color _fill(BuildContext context) => switch (stage) {
+    TaskStage.todo => Palette.card(context),
+    TaskStage.inProgress => Palette.blue600,
+    TaskStage.completed => Palette.green600,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    const stages = TaskStage.values;
+    final i = stages.indexOf(stage);
+    return Opacity(
+      opacity: locked && stage != TaskStage.completed ? .6 : 1,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: Palette.resolve(context, Palette.gray100), borderRadius: BorderRadius.circular(12)),
+        child: Stack(
+          children: [
+            // The pill: slides and recolors together
+            AnimatedAlign(
+              alignment: Alignment(-1 + i.toDouble(), 0),
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              child: FractionallySizedBox(
+                widthFactor: 1 / stages.length,
+                heightFactor: 1,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  decoration: BoxDecoration(
+                    color: _fill(context),
+                    borderRadius: BorderRadius.circular(9),
+                    boxShadow: [BoxShadow(color: const Color(0x1F000000), blurRadius: 6, offset: const Offset(0, 2))],
+                  ),
+                ),
+              ),
             ),
+            Row(
+              children: [
+                for (final s in stages)
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: locked || busy != null || s == stage ? null : () => onPick(s),
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (busy == s)
+                                const CupertinoActivityIndicator(radius: 6)
+                              else
+                                Icon(_icons[s]!.data, size: 11, color: _labelColor(context, s)),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: AnimatedDefaultTextStyle(
+                                  duration: const Duration(milliseconds: 220),
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _labelColor(context, s)),
+                                  child: Text(s.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
+  }
+
+  Color _labelColor(BuildContext context, TaskStage s) {
+    if (s != stage) return Palette.secondary(context);
+    return s == TaskStage.todo ? Palette.label(context) : const Color(0xFFFFFFFF);
   }
 }

@@ -34,6 +34,8 @@ export const notifyAdminsOnFeedback = onDocumentCreated(
     const title = String(report.bugTitle ?? "").slice(0, 150);
     const desc = String(report.bugDesc ?? "").slice(0, 4000);
     const from = String(report.userEmail ?? "") || "a member";
+    // Bug reports: the app, device, browser and screen it came from
+    const device = String(report.device ?? "").slice(0, 200);
     const footer = "You're getting this because new bug and feature emails are on. Turn them off in StemUP under Settings > App.";
 
     const creds = gmailCredentials();
@@ -42,11 +44,12 @@ export const notifyAdminsOnFeedback = onDocumentCreated(
       // Admins don't see each other's addresses
       bcc: emails.join(","),
       subject: `${kind}: ${title}`,
-      text: `${kind} from ${from}\n\n${title}\n\n${desc}\n\nOpen StemUP: ${SITE}/settings/app\n\n${footer}`,
+      text: `${kind} from ${from}\n\n${title}\n\n${desc}\n\n${device ? `Device: ${device}\n\n` : ""}Open StemUP: ${SITE}/settings/app\n\n${footer}`,
       html:
         `<p><strong>${esc(kind)}</strong> from ${esc(from)}</p>` +
         `<p><strong>${esc(title)}</strong></p>` +
         `<p style="white-space:pre-wrap">${esc(desc)}</p>` +
+        (device ? `<p style="color:#6b7280;font-size:13px">Device: ${esc(device)}</p>` : "") +
         `<p><a href="${SITE}/settings/app">Open StemUP</a></p>` +
         `<p style="color:#9ca3af;font-size:12px">${esc(footer)}</p>`,
     });

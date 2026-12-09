@@ -16,6 +16,7 @@ import ProfileImg from "../components/ProfileImg";
 import AboutMeBlock from "../components/AboutMeBlock";
 import { AccessBadge } from "./AdminPage";
 import BackButton from "../components/BackButton";
+import { taskStage } from "../lib/taskStatus";
 
 /**
  * /admin/roles/:id/members/:uid and /instructor/roles/:id/members/:uid (and the older
@@ -306,10 +307,12 @@ export default function RoleMemberPage() {
                     <div className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3">
                         {sortedTasks.map(t => {
                             const overdue = !t.complete && !!t.dueDate && t.dueDate.toDate() < new Date();
-                            const [label, color] = t.complete ? ["Done", "bg-green-100 text-green-700"]
-                                : pendingIds.has(t.id) ? ["Submitted", "bg-blue-100 text-blue-700"]
-                                : overdue ? ["Overdue", "bg-red-100 text-red-600"]
-                                : [t.status ?? "To do", "bg-gray-100 text-gray-600"];
+                            const stage = taskStage(t, pendingIds.has(t.id));
+                            const [label, color] = t.complete ? ["Completed", "bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300"]
+                                : stage === "completed" ? ["Completed · To review", "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"]
+                                : overdue ? ["Overdue", "bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-300"]
+                                : stage === "inProgress" ? ["In Progress", "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"]
+                                : ["To Do", "bg-gray-100 text-gray-600"];
                             return (
                                 <div key={t.id} className="flex items-center justify-between gap-3 bg-gray-50 border border-gray-100 px-4 py-3 rounded-xl">
                                     <div className="min-w-0">

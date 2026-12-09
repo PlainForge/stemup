@@ -295,7 +295,7 @@ function RoleList({ roles, onOpen }: { roles: Role[]; onOpen: (id: string) => vo
                     key={r.id}
                     type="button"
                     onClick={() => onOpen(r.id)}
-                    className="group flex items-center gap-3 w-full text-left px-4 py-3 rounded-xl border border-gray-200 bg-white transition-all duration-200 hover:border-gray-400 hover:shadow-sm hover:cursor-pointer"
+                    className="group flex items-center gap-3 w-full text-left px-4 py-3 rounded-xl border border-gray-200 bg-white transition duration-200 hover:border-gray-400 hover:shadow-sm hover:cursor-pointer"
                 >
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 text-sm transition-colors group-hover:bg-blue-600 group-hover:text-white">
                         <FontAwesomeIcon icon={faUsers} />
@@ -304,7 +304,7 @@ function RoleList({ roles, onOpen }: { roles: Role[]; onOpen: (id: string) => vo
                         <span className="block font-medium truncate">{r.name}</span>
                         {r.purpose?.trim() && <span className="block text-xs text-gray-400 truncate">{r.purpose}</span>}
                     </span>
-                    <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition-all duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
+                    <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
                 </button>
             ))}
         </div>

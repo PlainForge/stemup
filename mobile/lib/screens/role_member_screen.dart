@@ -399,13 +399,16 @@ class _RoleMemberScreenState extends State<RoleMemberScreen> {
 
   Widget _statusTag(Task t) {
     final overdue = !t.complete && t.dueDate != null && t.dueDate!.isBefore(DateTime.now());
+    final stage = t.stage(submitted: _pendingIds.contains(t.id));
     final (String label, Color color) = t.complete
-        ? ('Done', Palette.green600)
-        : _pendingIds.contains(t.id)
-        ? ('Submitted', Palette.blue600)
+        ? ('Completed', Palette.green600)
+        : stage == TaskStage.completed
+        ? ('Completed · To review', Palette.amber700)
         : overdue
         ? ('Overdue', Palette.red500)
-        : (t.status?.label ?? 'To do', const Color(0xFF6B7280));
+        : stage == TaskStage.inProgress
+        ? ('In Progress', Palette.blue600)
+        : ('To Do', const Color(0xFF6B7280));
     return Tag(label, color: color);
   }
 }

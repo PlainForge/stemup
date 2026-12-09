@@ -1,6 +1,33 @@
 @import url('https://fonts.googleapis.com/css2?family=Google+Sans:ital,wght@0,400..700;1,400..700&display=swap');
 @import "tailwindcss";
 
+/* ── Motion: one smooth curve everywhere ──
+   Every `transition` / `duration-*` class eases out on a soft quint curve (fast
+   start, long gentle settle) instead of the default, so hovers, presses and color
+   changes glide rather than snap. Only cheap properties are ever transitioned
+   (colors, shadows, transforms, opacity: never layout), so it stays at 60fps. */
+@theme {
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Taps on phones: no gray flash over buttons and links (each has its own press animation) */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* People who turn on Reduce Motion get near-instant changes instead of movement */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* This is an app, not a document — clicking around shouldn't select text or show
    the text (I-beam) cursor over it. Re-enabled explicitly for inputs/textareas
    (so typing/editing still works normally) and anywhere `select-all`/`select-text`

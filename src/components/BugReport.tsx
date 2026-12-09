@@ -1,14 +1,16 @@
-import { useContext, useEffect, useState, type FormEvent } from "react";
+import { useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { collection, addDoc, onSnapshot, deleteDoc, doc, Timestamp } from "firebase/firestore";
-import { db } from "../lib/firebase";
-import { MainContext } from "../context/MainContext";
-import Button from "./Button";
+import { Capacitor } from "@capacitor/core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBug, faCircleCheck, faLightbulb, faMoon, faSun, faWrench, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faCircleCheck, faMobileScreen, faMoon, faSpinner, faSun, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { AnimatePresence, motion } from "motion/react";
-import { FEEDBACK_TYPES, type FeedbackType } from "../myDataTypes";
+import { db, IS_HOME_SCREEN_APP } from "../lib/firebase";
+import { IS_PHONE } from "../lib/device";
+import { MainContext } from "../context/MainContext";
+import type { FeedbackType } from "../myDataTypes";
+import { FEEDBACK_LOOK } from "../lib/feedbackLook";
 
-interface Bug {
+interface Report {
     id: string;
     /** "bug" or "feature"; reports from before feature requests are bugs */
     type?: FeedbackType;
@@ -16,301 +18,355 @@ interface Bug {
     bugDesc: string;
     userEmail: string;
     userId: string;
+    /** Bug reports: the device and app it came from */
+    device?: string;
     createdAt?: Timestamp;
 }
 
-const TYPE_LOOK: Record<FeedbackType, { icon: typeof faBug; chip: string; active: string }> = {
-    bug: {
-        icon: faBug,
-        chip: "bg-red-50 text-red-600 border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/40",
-        active: "border-red-400 bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/60",
-    },
-    feature: {
-        icon: faLightbulb,
-        chip: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40",
-        active: "border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/60",
-    },
-};
+const typeOf = (r: Report): FeedbackType => (r.type === "feature" ? "feature" : "bug");
 
-const typeOf = (b: Bug): FeedbackType => (b.type === "feature" ? "feature" : "bug");
+/** Where a bug report came from: the kind of app and device, the browser and the screen */
+function describeDevice(): string {
+    const ua = navigator.userAgent;
+    const app = Capacitor.isNativePlatform() ? "iOS app" : IS_HOME_SCREEN_APP ? "Home-screen web app" : "Browser";
+    const device = /iPad/.test(ua) ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android"
+        : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : IS_PHONE ? "Phone" : "Computer";
+    const browser = /Edg\//.test(ua) ? "Edge" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "";
+    return [app, device, browser, `${window.innerWidth}×${window.innerHeight}`].filter(Boolean).join(" · ");
+}
 
-/**
- * Bug reports and feature requests. Members choose which they're sending;
- * admins see them all, labelled and filterable by type.
- */
-export default function BugReport() {
+const SHEET_SPRING = { type: "spring", stiffness: 420, damping: 36, mass: 0.9 } as const;
+
+/** The popup: a sheet from the bottom on phones, a card in the middle on bigger screens */
+function Popup({ open, onClose, label, children }: { open: boolean; onClose: () => void; label: string; children: ReactNode }) {
+    // Esc closes it
+    useEffect(() => {
+        if (!open) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [open, onClose]);
+
+    return (
+        <AnimatePresence>
+            {open && (
+                <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={label}>
+                    <motion.div
+                        className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+                        onClick={onClose}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.2 }}
+                    />
+                    <motion.div
+                        className="relative flex max-h-[min(44rem,calc(100dvh-env(safe-area-inset-top)-1rem))] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl will-change-transform sm:max-w-lg sm:rounded-3xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
+                        initial={{ opacity: 0, y: 48, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 32, scale: 0.98, transition: { duration: 0.16 } }}
+                        transition={SHEET_SPRING}
+                    >
+                        {children}
+                    </motion.div>
+                </div>
+            )}
+        </AnimatePresence>
+    );
+}
+
+function Header({ type, title, hint, onClose, right }: { type: FeedbackType; title: string; hint: string; onClose: () => void; right?: ReactNode }) {
+    const look = FEEDBACK_LOOK[type];
+    return (
+        <div className="relative shrink-0">
+            <div className={`h-1.5 bg-gradient-to-r ${look.accent}`} />
+            {/* A grab handle on phones, where it's a sheet */}
+            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-gray-200 sm:hidden" />
+            <div className="flex items-start gap-3 px-5 pt-3 pb-4 sm:pt-5">
+                <motion.span
+                    className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${look.tile}`}
+                    initial={{ rotate: -12, scale: 0.8 }}
+                    animate={{ rotate: 0, scale: 1 }}
+                    transition={{ type: "spring", stiffness: 380, damping: 14, delay: 0.05 }}
+                >
+                    <FontAwesomeIcon icon={look.icon} className="text-lg" />
+                </motion.span>
+                <div className="min-w-0 flex-1">
+                    <h2 className="text-lg font-bold leading-tight">{title}</h2>
+                    <p className="text-sm text-gray-500 mt-0.5">{hint}</p>
+                </div>
+                {right}
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close"
+                    className="-mr-2 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 cursor-pointer"
+                >
+                    <FontAwesomeIcon icon={faXmark} />
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function Field({ label, optional, children }: { label: string; optional?: boolean; children: ReactNode }) {
+    return (
+        <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold">
+                {label}
+                {optional && <span className="ml-1.5 text-xs font-normal text-gray-400">Optional</span>}
+            </span>
+            {children}
+        </label>
+    );
+}
+
+const INPUT = "w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-[15px] transition-[border-color,box-shadow] duration-200 focus:outline-none focus:ring-4 sm:text-sm";
+
+/** A member's bug report or feature request. Each has its own questions. */
+function FeedbackForm({ type, onClose, onSent }: { type: FeedbackType; onClose: () => void; onSent: () => void }) {
     const context = useContext(MainContext);
-    const [bugs, setBugs] = useState<Bug[]>([]);
-    // The form's type, and the admin list's filter
-    const [type, setType] = useState<FeedbackType>("bug");
-    const [filter, setFilter] = useState<FeedbackType | "all">("all");
-    // The centered "submitted" message, shown for a couple of seconds after the form closes
-    const [submitted, setSubmitted] = useState<FeedbackType | null>(null);
-    const [sending, setSending] = useState(false);
-    useEffect(() => {
-        if (!submitted) return;
-        const t = setTimeout(() => setSubmitted(null), 2500);
-        return () => clearTimeout(t);
-    }, [submitted]);
-
     const user = context?.user ?? null;
-    const admins = context?.admins ?? [];
-    const dark = context?.dark ?? false;
-    const setDark = context?.setDark ?? (() => {});
-    const open = context?.bugReportOpen ?? false;
-    const setOpen = context?.setBugReportOpen ?? (() => {});
+    const [sending, setSending] = useState(false);
+    const [error, setError] = useState("");
+    const look = FEEDBACK_LOOK[type];
+    const isBug = type === "bug";
+    const device = isBug ? describeDevice() : "";
 
-    const isAdmin = user && admins.includes(user.uid);
-
-    // Plain CSS entrance transition (Framer Motion's initial/animate on this panel
-    // caused a visible flicker on mount, same issue and fix as the profile card)
-    const [entered, setEntered] = useState(false);
-    useEffect(() => {
-        if (!open) {
-            setEntered(false);
-            return;
-        }
-        const frame = requestAnimationFrame(() => setEntered(true));
-        return () => cancelAnimationFrame(frame);
-    }, [open]);
-
-    // Admins: listen to every report, newest first
-    useEffect(() => {
-        if (!isAdmin) return;
-        const unsub = onSnapshot(collection(db, "bugs"), (snap) => {
-            const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as Bug));
-            list.sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
-            setBugs(list);
-        });
-        return () => unsub();
-    }, [isAdmin]);
-
-    const submitBug = async (e: FormEvent<HTMLFormElement>) => {
+    const submit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!user) return;
-        const form = e.currentTarget;
-        const formData = new FormData(form);
-        const bugTitle = (formData.get("bugTitle") as string).trim();
-        const bugDesc = (formData.get("bugDesc") as string).trim();
-        if (!bugTitle || !bugDesc) return;
+        const data = new FormData(e.currentTarget);
+        const get = (k: string) => ((data.get(k) as string | null) ?? "").trim();
+        const title = get("title");
+        const main = get("main");
+        const extra = get("extra");
+        if (!title || !main) return;
+        // One description, with the optional answer under its own heading
+        const desc = extra ? `${main}\n\n${isBug ? "Steps to make it happen" : "How it would help"}:\n${extra}` : main;
 
         setSending(true);
+        setError("");
         try {
             await addDoc(collection(db, "bugs"), {
                 type,
-                bugTitle,
-                bugDesc,
+                bugTitle: title.slice(0, 150),
+                bugDesc: desc.slice(0, 4000),
                 userEmail: user.email ?? "",
                 userId: user.uid,
+                ...(isBug ? { device } : {}),
                 createdAt: Timestamp.now(),
             });
-            form.reset();
-            // Close the form, then confirm in the middle of the screen
-            setOpen(false);
-            setSubmitted(type);
-            setType("bug");
+            onSent();
         } catch (err) {
-            console.error("Error submitting feedback:", err);
+            console.error("Error sending feedback:", err);
+            setError("Couldn't send it. Please try again.");
         } finally {
             setSending(false);
         }
     };
 
-    const dismissBug = async (id: string) => {
-        await deleteDoc(doc(db, "bugs", id));
-    };
+    return (
+        <>
+            <Header type={type} title={look.title} hint={look.hint} onClose={onClose} />
+            <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+                <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4">
+                    <Field label={isBug ? "What went wrong?" : "What's your idea?"}>
+                        <input name="title" required maxLength={150} autoFocus={!IS_PHONE} placeholder={isBug ? "e.g. My task won't submit" : "e.g. A calendar of due dates"} className={`${INPUT} ${look.ring}`} />
+                    </Field>
+                    <Field label={isBug ? "What happened?" : "What should it do?"}>
+                        <textarea
+                            name="main"
+                            required
+                            rows={4}
+                            maxLength={3000}
+                            placeholder={isBug ? "What did you expect, and what happened instead?" : "Describe how it would work."}
+                            className={`${INPUT} ${look.ring} resize-none`}
+                        />
+                    </Field>
+                    <Field label={isBug ? "Steps to make it happen" : "How would it help you?"} optional>
+                        <textarea
+                            name="extra"
+                            rows={3}
+                            maxLength={900}
+                            placeholder={isBug ? "1. Open Tasks\n2. Tap Completed\n3. ..." : "Who it's for and what it would save them."}
+                            className={`${INPUT} ${look.ring} resize-none`}
+                        />
+                    </Field>
+                    {isBug && (
+                        <p className="flex items-start gap-2 rounded-xl bg-gray-50 px-3.5 py-2.5 text-xs text-gray-500">
+                            <FontAwesomeIcon icon={faMobileScreen} className="mt-0.5 shrink-0 text-gray-400" />
+                            <span>Sent along to help us find it: <span className="font-medium text-gray-700">{device}</span></span>
+                        </p>
+                    )}
+                    {error && <p role="alert" className="text-sm font-medium text-red-600">{error}</p>}
+                </div>
+                <div className="flex shrink-0 gap-2 border-t border-gray-100 px-5 py-4">
+                    <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-gray-200 bg-gray-50 py-3 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 cursor-pointer sm:flex-none sm:px-5">
+                        Cancel
+                    </button>
+                    <motion.button
+                        type="submit"
+                        disabled={sending}
+                        whileTap={{ scale: 0.97 }}
+                        className={`flex flex-[2] items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white shadow-lg transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-70 sm:flex-1 ${look.button}`}
+                    >
+                        <FontAwesomeIcon icon={sending ? faSpinner : look.icon} spin={sending} />
+                        {sending ? "Sending..." : isBug ? "Send Bug Report" : "Send Request"}
+                    </motion.button>
+                </div>
+            </form>
+        </>
+    );
+}
+
+/** Admins: every bug report, or every feature request */
+function FeedbackInbox({ type, reports, onClose }: { type: FeedbackType; reports: Report[]; onClose: () => void }) {
+    const look = FEEDBACK_LOOK[type];
+    const shown = reports.filter(r => typeOf(r) === type);
+    return (
+        <>
+            <Header
+                type={type}
+                title={look.adminTitle}
+                hint={look.adminHint}
+                onClose={onClose}
+                right={<span className="mt-1 shrink-0 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-600">{shown.length}</span>}
+            />
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 pb-5">
+                {shown.length === 0 ? (
+                    <p className="py-10 text-center text-sm text-gray-400">{type === "bug" ? "No bug reports. Nice!" : "No feature requests yet."}</p>
+                ) : (
+                    <AnimatePresence initial={false}>
+                        {shown.map(r => (
+                            <motion.div
+                                key={r.id}
+                                layout
+                                initial={{ opacity: 0, y: 8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, x: 40, transition: { duration: 0.18 } }}
+                                className="flex flex-col gap-2 rounded-2xl border border-gray-200 bg-gray-50 p-4"
+                            >
+                                <div className="flex items-start justify-between gap-3">
+                                    <p className="min-w-0 break-words font-semibold leading-snug">{r.bugTitle}</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => deleteDoc(doc(db, "bugs", r.id)).catch(err => console.error("Error dismissing:", err))}
+                                        className="shrink-0 rounded-lg px-2 py-1 -mr-2 -mt-1 text-xs font-semibold text-red-500 transition-colors hover:bg-red-50 hover:text-red-700 cursor-pointer dark:hover:bg-red-500/15"
+                                    >
+                                        Dismiss
+                                    </button>
+                                </div>
+                                <p className="whitespace-pre-wrap break-words text-sm text-gray-600">{r.bugDesc}</p>
+                                <p className="text-xs text-gray-400">
+                                    {r.userEmail || "Unknown"}
+                                    {r.createdAt && ` · ${r.createdAt.toDate().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
+                                    {r.device && ` · ${r.device}`}
+                                </p>
+                            </motion.div>
+                        ))}
+                    </AnimatePresence>
+                )}
+            </div>
+        </>
+    );
+}
+
+/**
+ * Bug reports and feature requests, each with its own popup, opened from
+ * Settings > App. Members send them; admins read and dismiss them.
+ * Also the floating light/dark switch on computers.
+ */
+export default function BugReport() {
+    const context = useContext(MainContext);
+    const [reports, setReports] = useState<Report[]>([]);
+    // The "sent" message, shown for a couple of seconds after the popup closes
+    const [sent, setSent] = useState<FeedbackType | null>(null);
+
+    const user = context?.user ?? null;
+    const admins = context?.admins ?? [];
+    const dark = context?.dark ?? false;
+    const setDark = context?.setDark;
+    const open = context?.feedbackOpen ?? null;
+    const setOpen = context?.setFeedbackOpen;
+    const isAdmin = !!user && admins.includes(user.uid);
+
+    // Remember which popup was open, so its content stays while it animates closed
+    const [shownType, setShownType] = useState<FeedbackType>("bug");
+    useEffect(() => { if (open) setShownType(open); }, [open]);
+
+    useEffect(() => {
+        if (!sent) return;
+        const t = setTimeout(() => setSent(null), 2500);
+        return () => clearTimeout(t);
+    }, [sent]);
+
+    // Admins: every report, newest first
+    useEffect(() => {
+        if (!isAdmin) return;
+        return onSnapshot(collection(db, "bugs"), snap => {
+            const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as Report));
+            list.sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
+            setReports(list);
+        }, err => console.error("Error loading reports:", err));
+    }, [isAdmin]);
 
     if (!user) return null;
-
-    const closeButton = (
-        <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Close"
-            title="Close"
-            className="size-8 -mr-2 shrink-0 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors hover:cursor-pointer"
-        >
-            <FontAwesomeIcon icon={faXmark} />
-        </button>
-    );
-
-    const counts = { all: bugs.length, bug: bugs.filter(b => typeOf(b) === "bug").length, feature: bugs.filter(b => typeOf(b) === "feature").length };
-    const shown = filter === "all" ? bugs : bugs.filter(b => typeOf(b) === filter);
-    const isFeature = type === "feature";
+    const close = () => setOpen?.(null);
 
     return (
         <>
-            {/* Theme toggle button (desktop only — mobile users toggle this from Settings) */}
-            <button
-                onClick={() => setDark(d => !d)}
-                className="hidden sm:flex fixed bottom-20 right-6 z-40 size-12 rounded-full shadow-lg items-center justify-center transition-colors hover:cursor-pointer bg-gray-800 hover:bg-gray-700 text-white text-xl"
-                title={dark ? "Switch to light mode" : "Switch to dark mode"}
-            >
-                <FontAwesomeIcon icon={dark ? faSun : faMoon} />
-            </button>
+            {/* Light / dark switch (computers only; phones use Settings) */}
+            {!IS_PHONE && (
+                <motion.button
+                    type="button"
+                    onClick={() => setDark?.(d => !d)}
+                    whileHover={{ scale: 1.06 }}
+                    whileTap={{ scale: 0.92 }}
+                    className="hidden sm:flex fixed bottom-6 right-6 z-40 size-12 rounded-full shadow-lg items-center justify-center bg-gray-800 text-white text-xl transition-colors hover:bg-gray-700 cursor-pointer"
+                    title={dark ? "Switch to light mode" : "Switch to dark mode"}
+                    aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+                >
+                    <AnimatePresence mode="wait" initial={false}>
+                        <motion.span key={dark ? "sun" : "moon"} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.18 }}>
+                            <FontAwesomeIcon icon={dark ? faSun : faMoon} />
+                        </motion.span>
+                    </AnimatePresence>
+                </motion.button>
+            )}
 
-            {/* Feedback floating button (desktop only — mobile users open this from Settings) */}
-            <button
-                onClick={() => setOpen(true)}
-                className="hidden sm:flex fixed bottom-6 right-6 z-40 size-12 rounded-full shadow-lg items-center justify-center transition-colors hover:cursor-pointer bg-gray-800 hover:bg-gray-700 text-white text-xl"
-                title={isAdmin ? "View bug reports and feature requests" : "Report a bug or request a feature"}
-            >
-                <FontAwesomeIcon icon={isAdmin ? faWrench : faBug} />
-            </button>
+            <Popup open={!!open} onClose={close} label={isAdmin ? FEEDBACK_LOOK[shownType].adminTitle : FEEDBACK_LOOK[shownType].title}>
+                {isAdmin
+                    ? <FeedbackInbox type={shownType} reports={reports} onClose={close} />
+                    : <FeedbackForm key={shownType} type={shownType} onClose={close} onSent={() => { close(); setSent(shownType); }} />}
+            </Popup>
 
             <AnimatePresence>
-                {submitted && (
+                {sent && (
                     <motion.div
-                        key="bug-submitted"
+                        key="feedback-sent"
                         role="status"
-                        className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none px-4"
+                        className="fixed inset-0 z-[70] flex items-center justify-center pointer-events-none px-4"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        transition={{ duration: 0.25 }}
+                        transition={{ duration: 0.2 }}
                     >
                         <motion.div
                             className="flex items-center gap-3 rounded-2xl bg-gray-900/90 text-white px-6 py-4 shadow-2xl backdrop-blur"
                             initial={{ scale: 0.9, y: 8 }}
                             animate={{ scale: 1, y: 0 }}
                             exit={{ scale: 0.95 }}
+                            transition={SHEET_SPRING}
                         >
                             <FontAwesomeIcon icon={faCircleCheck} className="text-green-400 text-xl" />
                             <div>
-                                <p className="font-semibold">{submitted === "feature" ? "Feature request submitted" : "Bug report submitted"}</p>
+                                <p className="font-semibold">{sent === "feature" ? "Feature request sent" : "Bug report sent"}</p>
                                 <p className="text-sm text-white/70">Thanks for helping us improve StemUp.</p>
                             </div>
                         </motion.div>
                     </motion.div>
                 )}
             </AnimatePresence>
-
-            {/* Backdrop + panel */}
-            {open && (
-                <>
-                    <div
-                        className={`fixed inset-0 bg-black/40 z-40 transition-opacity duration-150 ${entered ? "opacity-100" : "opacity-0"}`}
-                        onClick={() => setOpen(false)}
-                    />
-
-                    <div
-                        className={`fixed z-50 w-[calc(100%-2rem)] max-w-sm bg-white rounded-2xl shadow-xl flex flex-col overflow-hidden top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 sm:top-auto sm:left-auto sm:right-6 sm:bottom-36 sm:translate-x-0 sm:translate-y-0 transition-all duration-150 ${
-                            entered ? "opacity-100 scale-100" : "opacity-0 scale-95"
-                        }`}
-                    >
-                            {isAdmin ? (
-                                /* Admin view */
-                                <>
-                                    <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-                                        <h2 className="font-semibold">Bugs &amp; Features</h2>
-                                        <div className="flex items-center gap-3">
-                                            <span className="text-xs text-gray-400">{bugs.length} total</span>
-                                            {closeButton}
-                                        </div>
-                                    </div>
-                                    <div className="flex gap-1.5 px-4 pt-3">
-                                        {(["all", "bug", "feature"] as const).map(f => (
-                                            <button
-                                                key={f}
-                                                type="button"
-                                                onClick={() => setFilter(f)}
-                                                className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors hover:cursor-pointer ${
-                                                    filter === f ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                                                }`}
-                                            >
-                                                {f === "all" ? "All" : f === "bug" ? "Bugs" : "Features"} ({counts[f]})
-                                            </button>
-                                        ))}
-                                    </div>
-                                    <div className="flex flex-col gap-3 p-4 overflow-y-auto max-h-96">
-                                        {shown.length === 0 ? (
-                                            <p className="text-sm text-gray-400 text-center py-6">
-                                                {filter === "feature" ? "No feature requests." : filter === "bug" ? "No bug reports." : "Nothing here yet."}
-                                            </p>
-                                        ) : shown.map(bug => {
-                                            const t = typeOf(bug);
-                                            return (
-                                                <div key={bug.id} className="bg-gray-50 border border-gray-200 rounded-xl p-4 flex flex-col gap-2">
-                                                    <div className="flex items-start justify-between gap-2">
-                                                        <div className="min-w-0 flex flex-col items-start gap-1.5">
-                                                            <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${TYPE_LOOK[t].chip}`}>
-                                                                <FontAwesomeIcon icon={TYPE_LOOK[t].icon} className="text-[9px]" />
-                                                                {t === "feature" ? "Feature request" : "Bug"}
-                                                            </span>
-                                                            <p className="font-semibold text-sm leading-tight break-words">{bug.bugTitle}</p>
-                                                        </div>
-                                                        <button
-                                                            onClick={() => dismissBug(bug.id)}
-                                                            className="text-xs text-red-500 hover:text-red-700 shrink-0 hover:cursor-pointer font-medium"
-                                                        >
-                                                            Dismiss
-                                                        </button>
-                                                    </div>
-                                                    <p className="text-sm text-gray-600 whitespace-pre-wrap break-words">{bug.bugDesc}</p>
-                                                    <p className="text-xs text-gray-400">
-                                                        {bug.userEmail}
-                                                        {bug.createdAt && ` · ${bug.createdAt.toDate().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
-                                                    </p>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </>
-                            ) : (
-                                /* User view */
-                                <>
-                                    <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-gray-100">
-                                        <div>
-                                            <h2 className="font-semibold">{isFeature ? "Request a Feature" : "Report a Bug"}</h2>
-                                            <p className="text-xs text-gray-400 mt-0.5">
-                                                {isFeature ? "Tell us what would make StemUp better." : "Help us improve by describing what went wrong."}
-                                            </p>
-                                        </div>
-                                        {closeButton}
-                                    </div>
-                                    <form onSubmit={submitBug} className="flex flex-col gap-3 p-4">
-                                        {/* What they're sending */}
-                                        <div role="radiogroup" aria-label="What are you sending?" className="grid grid-cols-2 gap-2">
-                                            {FEEDBACK_TYPES.map(opt => (
-                                                <button
-                                                    key={opt.key}
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked={type === opt.key}
-                                                    onClick={() => setType(opt.key)}
-                                                    className={`flex flex-col items-center gap-1 rounded-xl border-2 px-3 py-2.5 text-sm font-semibold transition-colors hover:cursor-pointer ${
-                                                        type === opt.key ? TYPE_LOOK[opt.key].active : "border-gray-200 bg-gray-50 text-gray-500 hover:border-gray-300"
-                                                    }`}
-                                                >
-                                                    <FontAwesomeIcon icon={TYPE_LOOK[opt.key].icon} />
-                                                    {opt.label}
-                                                </button>
-                                            ))}
-                                        </div>
-                                        <input
-                                            name="bugTitle"
-                                            placeholder="Title"
-                                            required
-                                            maxLength={150}
-                                            className="w-full bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-sm focus:outline-none focus:border-gray-400 transition-colors"
-                                        />
-                                        <textarea
-                                            name="bugDesc"
-                                            placeholder={isFeature ? "Describe the feature and how it would help..." : "Describe the bug..."}
-                                            required
-                                            rows={4}
-                                            maxLength={4000}
-                                            className="w-full bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-sm focus:outline-none focus:border-gray-400 transition-colors resize-none"
-                                        />
-                                        <Button type="submit" size="sm" color="blue" disabled={sending}>
-                                            {sending ? "Sending..." : "Submit"}
-                                        </Button>
-                                    </form>
-                                </>
-                            )}
-                    </div>
-                </>
-            )}
         </>
     );
 }

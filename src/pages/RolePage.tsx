@@ -22,6 +22,7 @@ import RoleIcon from "../components/RoleIcon";
 import MemberTaskCard from "../components/MemberTaskCard";
 import ChatPanel from "../components/ChatPanel";
 import { chatSeenAt, listenLatestMessage, markChatSeen, roleChatPath } from "../lib/messages";
+import { TASK_STAGES, taskStage, type TaskStage } from "../lib/taskStatus";
 
 
 /** Stable fallback so hooks that depend on these lists don't re-run every render */
@@ -58,7 +59,7 @@ export default function RolePage() {
     const [taskSearch, setTaskSearch] = useState("");
     const [taskMonthFilter, setTaskMonthFilter] = useState("all");
     const [taskSort, setTaskSort] = useState("date-desc");
-    const [taskStatusFilter, setTaskStatusFilter] = useState<"all" | "complete" | "incomplete">("all");
+    const [taskStatusFilter, setTaskStatusFilter] = useState<"all" | TaskStage>("all");
     const [seenTaskIds, setSeenTaskIds] = useState<Set<string>>(new Set());
     const [savedData, setSavedData] = useState<SavedData[]>([]);
     // The group chat's newest message, and when this person last looked (for the dot on its tab)
@@ -564,13 +565,10 @@ export default function RolePage() {
                             </div>
                         </div>
                         <div className="flex gap-2 flex-wrap lg:shrink-0">
-                            {([
-                                { key: "all", label: "All" },
-                                { key: "incomplete", label: "Not Completed" },
-                                { key: "complete", label: "Completed" },
-                            ] as const).map(f => (
+                            {([{ key: "all", label: "All" }, ...TASK_STAGES.map(s => ({ key: s.key, label: s.label }))] as const).map(f => (
                                 <button
                                     key={f.key}
+                                    type="button"
                                     onClick={() => setTaskStatusFilter(f.key)}
                                     className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors hover:cursor-pointer ${
                                         taskStatusFilter === f.key
@@ -587,8 +585,7 @@ export default function RolePage() {
                         <p className="text-gray-400 text-sm">Loading tasks...</p>
                     ) : (() => {
                         const filtered = userTasks.filter(task => {
-                            if (taskStatusFilter === "complete" && !task.complete) return false;
-                            if (taskStatusFilter === "incomplete" && task.complete) return false;
+                            if (taskStatusFilter !== "all" && taskStage(task, submittedTasks.some(s => s.id === task.id)) !== taskStatusFilter) return false;
                             if (taskMonthFilter !== "all") {
                                 const [y, m] = taskMonthFilter.split("-").map(Number);
                                 const d = task.createdOn?.toDate();

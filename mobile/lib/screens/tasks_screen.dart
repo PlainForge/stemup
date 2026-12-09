@@ -21,7 +21,8 @@ import '../widgets/select_field.dart';
 import '../widgets/sliding_tabs.dart';
 import 'task_widgets.dart';
 
-enum _View { todo, completed, all }
+/// The three statuses (lib/taskStatus.ts on the web)
+typedef _View = TaskStage;
 
 enum _Due { any, week, overdue, none }
 
@@ -42,7 +43,7 @@ class _TasksScreenState extends State<TasksScreen> {
   Map<String, String> _assigners = const {};
   String _assignerKey = '';
 
-  _View _view = _View.todo;
+  _View _view = TaskStage.todo;
   String _role = '';
   String _by = '';
   (int, int)? _month;
@@ -117,13 +118,13 @@ class _TasksScreenState extends State<TasksScreen> {
     final mine = (_tasks ?? const <Task>[]).where((t) => roleById.containsKey(t.roleId)).toList();
     _loadAssigners(mine);
 
-    final todo = mine.where((t) => !t.complete).length;
+    TaskStage stageOf(Task t) => t.stage(submitted: _submitted.contains(t.id));
+    int count(TaskStage s) => mine.where((t) => stageOf(t) == s).length;
     final q = _search.text.trim().toLowerCase();
     final now = DateTime.now();
     final shown =
         mine.where((t) {
-          if (_view == _View.todo && t.complete) return false;
-          if (_view == _View.completed && !t.complete) return false;
+          if (stageOf(t) != _view) return false;
           if (_role.isNotEmpty && t.roleId != _role) return false;
           if (_by.isNotEmpty && (_by == '-' ? t.assignedBy.isNotEmpty : t.assignedBy != _by)) return false;
           if (_month != null && (t.createdOn == null || t.createdOn!.year != _month!.$1 || t.createdOn!.month != _month!.$2)) return false;
@@ -162,9 +163,9 @@ class _TasksScreenState extends State<TasksScreen> {
       children: [
         SlidingTabs<_View>(
           tabs: [
-            SlidingTab(_View.todo, 'To Do', count: todo, countColor: Palette.blue600),
-            SlidingTab(_View.completed, 'Completed', count: mine.length - todo, countColor: Palette.green500),
-            SlidingTab(_View.all, 'All', count: mine.length, countColor: Palette.gray400),
+            SlidingTab(TaskStage.todo, 'To Do', count: count(TaskStage.todo), countColor: Palette.gray400),
+            SlidingTab(TaskStage.inProgress, 'In Progress', count: count(TaskStage.inProgress), countColor: Palette.blue600),
+            SlidingTab(TaskStage.completed, 'Completed', count: count(TaskStage.completed), countColor: Palette.green500),
           ],
           selected: _view,
           onChanged: (v) => setState(() => _view = v),
@@ -269,9 +270,11 @@ class _TasksScreenState extends State<TasksScreen> {
                 ? "You haven't been given any tasks yet."
                 : _filtersOn
                 ? 'No tasks match these filters.'
-                : _view == _View.todo
-                ? "You're all caught up!"
-                : 'Nothing here yet.',
+                : switch (_view) {
+                    TaskStage.todo => "Nothing to start. You're all caught up!",
+                    TaskStage.inProgress => 'Nothing in progress right now.',
+                    TaskStage.completed => 'Nothing completed yet.',
+                  },
           )
         else
           for (var i = 0; i < shown.length; i++)

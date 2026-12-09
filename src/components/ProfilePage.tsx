@@ -165,7 +165,7 @@ export default function ProfilePage() {
             onClick={swtch}
         >
             <div
-                className={`relative flex flex-col items-center bg-white rounded-2xl shadow-xl w-full max-w-xs overflow-hidden transition-all duration-150 ${entered ? "opacity-100 scale-100" : "opacity-0 scale-90"}`}
+                className={`relative flex flex-col items-center bg-white rounded-2xl shadow-xl w-full max-w-xs overflow-hidden transition duration-150 ${entered ? "opacity-100 scale-100" : "opacity-0 scale-90"}`}
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Colored banner with the photo overlapping its bottom edge */}

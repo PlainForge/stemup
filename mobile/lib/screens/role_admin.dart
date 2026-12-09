@@ -28,7 +28,8 @@ import 'task_widgets.dart';
 
 enum _AdminTab { requests, creation, tasks, members, instructors, rewards, config }
 
-enum _TaskFilter { all, submitted, pending, done }
+/// All, the review queue, or one of the three statuses
+enum _TaskFilter { all, submitted, todo, inProgress, completed }
 
 class RoleAdminView extends StatefulWidget {
   const RoleAdminView({super.key, required this.role, required this.members});
@@ -352,11 +353,13 @@ class _RoleAdminViewState extends State<RoleAdminView> {
       final items = _filters.sorted(
         _tasks.where((t) {
           final pending = _pendingFor(t.id) != null;
+          final stage = t.stage(submitted: pending);
           final ok = switch (_taskFilter) {
             _TaskFilter.all => true,
-            _TaskFilter.done => t.complete,
-            _TaskFilter.pending => !t.complete && !pending,
-            _TaskFilter.submitted => !t.complete,
+            _TaskFilter.todo => stage == TaskStage.todo,
+            _TaskFilter.inProgress => stage == TaskStage.inProgress,
+            _TaskFilter.completed => stage == TaskStage.completed,
+            _TaskFilter.submitted => pending,
           };
           return ok && _filters.matchesMonth(t.createdOn) && matches(t.title, t.assignedName);
         }),
@@ -382,9 +385,10 @@ class _RoleAdminViewState extends State<RoleAdminView> {
           extra: ChipGroup<_TaskFilter>(
             options: const [
               (_TaskFilter.all, 'All'),
-              (_TaskFilter.submitted, 'Submitted'),
-              (_TaskFilter.pending, 'Pending'),
-              (_TaskFilter.done, 'Done'),
+              (_TaskFilter.submitted, 'To review'),
+              (_TaskFilter.todo, 'To Do'),
+              (_TaskFilter.inProgress, 'In Progress'),
+              (_TaskFilter.completed, 'Completed'),
             ],
             selected: _taskFilter,
             onChanged: (f) => setState(() => _taskFilter = f),
@@ -798,19 +802,14 @@ class _AdminTaskCardState extends State<_AdminTaskCard> {
                 if (t.extensionRequested) const Tag('Extension Requested', color: Palette.yellow700),
                 if (t.extensionDeclined) const Tag('Extension Declined', color: Color(0xFF6B7280)),
                 if (t.declineCount > 0) Tag('Declined ${t.declineCount}×${t.declineCount == 3 ? ' · Closed' : ''}', color: Palette.red600),
-                if (t.status != null && !t.complete && sub == null)
-                  Tag(t.status!.label, color: t.status == TaskStatus.inProgress ? Palette.blue700 : Palette.orange700),
+                if (sub != null) const Tag('To review', color: Palette.yellow700),
                 Tag(
-                  t.complete
-                      ? 'Done'
-                      : sub != null
-                      ? 'Submitted'
-                      : 'Pending',
-                  color: t.complete
-                      ? Palette.green700
-                      : sub != null
-                      ? Palette.yellow700
-                      : const Color(0xFF6B7280),
+                  t.stage(submitted: sub != null).label,
+                  color: switch (t.stage(submitted: sub != null)) {
+                    TaskStage.completed => Palette.green700,
+                    TaskStage.inProgress => Palette.blue700,
+                    TaskStage.todo => const Color(0xFF6B7280),
+                  },
                 ),
               ],
             ),

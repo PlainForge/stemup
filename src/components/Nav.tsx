@@ -1,5 +1,4 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useIsMobileBarHidden } from "../lib/useIsMobileBarHidden";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChalkboardUser, faGears, faHomeAlt, faListCheck, faUserShield, faUsers } from "@fortawesome/free-solid-svg-icons";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -189,8 +188,6 @@ export default function Nav() {
         return () => window.removeEventListener("scroll", onScroll);
     }, []);
 
-    const barHidden = useIsMobileBarHidden(IS_PHONE);
-
     if (!context) return null;
     const { user, userData, roleNotification, admins, adminRequestCount, access, instructorRequestCount } = context;
 
@@ -207,9 +204,9 @@ export default function Nav() {
     if (IS_PHONE) {
         return (
             <nav
-                className={`fixed left-0 right-0 bottom-[calc(env(safe-area-inset-bottom)+0.25rem)] z-50 flex justify-center px-4 pointer-events-none transition-transform duration-200 ease-out ${
-                    barHidden ? "translate-y-24" : "translate-y-0"
-                }`}
+                // Always on screen, however far the page scrolls. Its own compositing layer
+                // (translateZ) keeps iOS Safari from repainting or shifting it mid-scroll.
+                className="fixed left-0 right-0 bottom-[calc(env(safe-area-inset-bottom)+0.25rem)] z-50 flex justify-center px-4 pointer-events-none [transform:translateZ(0)]"
             >
                 <PillBar
                     activeKey={activeKey}

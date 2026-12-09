@@ -91,7 +91,7 @@ export default function DatePicker({ value, onChange, min, placeholder = "No due
         <div ref={rootRef} className="relative w-full min-w-0">
             {name && <input type="hidden" name={name} value={value} />}
             <div
-                className={`group flex w-full items-center gap-2.5 rounded-xl border bg-white px-3 py-2 text-sm transition-all ${
+                className={`group flex w-full items-center gap-2.5 rounded-xl border bg-white px-3 py-2 text-sm transition ${
                     open ? "border-blue-400 ring-4 ring-blue-500/10" : "border-gray-200 hover:border-gray-400"
                 }`}
             >
