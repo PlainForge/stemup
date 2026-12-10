@@ -1,8 +1,9 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { motion } from "motion/react";
 import { collection, doc, getDoc, onSnapshot, query, where } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
     faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowUpWideShort, faCalendar, faCalendarDays, faCalendarXmark,
     faChevronRight, faClock, faLayerGroup, faMagnifyingGlass, faTriangleExclamation, faUser, faUsers, faXmark,
@@ -16,8 +17,30 @@ import Dropdown from "../components/Dropdown";
 import MemberTaskCard from "../components/MemberTaskCard";
 import RoleIcon from "../components/RoleIcon";
 import { TASK_STAGES, taskStage, type TaskStage } from "../lib/taskStatus";
+import { useSlidingIndicator } from "../lib/useSlidingIndicator";
 
 type DueFilter = "any" | "overdue" | "week" | "none";
+
+/** Wide screens (Tailwind's lg) get the filter sidebar; phones get the iOS app's layout */
+const WIDE = "(min-width: 1024px)";
+function useWide() {
+    return useSyncExternalStore(
+        onChange => {
+            const mq = window.matchMedia(WIDE);
+            mq.addEventListener("change", onChange);
+            return () => mq.removeEventListener("change", onChange);
+        },
+        () => window.matchMedia(WIDE).matches,
+        () => false,
+    );
+}
+
+/** Each status's count color on the phone tab bar, as in the iOS app */
+const STAGE_COUNT_COLOR: Record<TaskStage, string> = {
+    todo: "bg-gray-400",
+    inProgress: "bg-blue-600",
+    completed: "bg-green-500",
+};
 const DAY = 24 * 60 * 60 * 1000;
 
 const MONTH_OPTIONS = Array.from({ length: 13 }, (_, i) => {
@@ -52,6 +75,8 @@ export default function TasksPage() {
     const [month, setMonth] = useState("all");
     const [dueFilter, setDueFilter] = useState<DueFilter>("any");
     const [sort, setSort] = useState("date-desc");
+    const wide = useWide();
+    const tabBar = useSlidingIndicator(view);
 
     useEffect(() => {
         if (!user) return;
@@ -135,6 +160,10 @@ export default function TasksPage() {
     const assignerOptions = Object.entries(assigners).sort((a, b) => a[1].localeCompare(b[1]));
     const anyUnrecorded = mine.some(t => !t.assignedBy);
     const filtersOn = roleFilter !== "all" || byFilter !== "all" || month !== "all" || dueFilter !== "any" || !!q;
+    const clearFilters = () => { setSearch(""); setRoleFilter("all"); setByFilter("all"); setMonth("all"); setDueFilter("any"); };
+    // Phones show the iOS app's look: short labels and no icons, so two filters fit side by side.
+    // Wide screens keep the sidebar's longer labels with icons
+    const icon = (i: IconDefinition) => (wide ? i : undefined);
 
     return (
         <motion.div className="page flex flex-col gap-5 py-6" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
@@ -149,30 +178,51 @@ export default function TasksPage() {
                 // Wide screens: the filters in a column on the left (it stays put), the tasks filling the rest
                 <div className="grid grid-cols-1 gap-5 lg:gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
                     <div className="flex flex-col gap-3 lg:sticky lg:top-24">
-                    {/* To Do / In Progress / Completed. Each tab is as wide as its label, so the highlight always wraps the whole text */}
+                    {/* Phones: To Do / In Progress / Completed as an underlined tab bar with colored counts, like the iOS app */}
+                    <div ref={tabBar.ref} className="relative flex border-b border-gray-200 lg:hidden">
+                        <span aria-hidden className={`${tabBar.indicatorClass} bg-blue-600`} style={tabBar.indicatorStyle} />
+                        {TASK_STAGES.map(s => (
+                            <div key={s.key} data-active={view === s.key ? "true" : "false"} className="relative flex-1 min-w-0">
+                                <button
+                                    type="button"
+                                    onClick={() => setView(s.key)}
+                                    aria-pressed={view === s.key}
+                                    className={`flex w-full items-center justify-center gap-1.5 px-1 py-2.5 text-sm font-medium whitespace-nowrap transition-colors hover:cursor-pointer ${
+                                        view === s.key ? "text-blue-600 dark:text-blue-400" : "text-gray-500 hover:text-gray-800"
+                                    }`}
+                                >
+                                    {s.label}
+                                    <span className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs leading-none text-white tabular-nums ${STAGE_COUNT_COLOR[s.key]}`}>
+                                        {counts[s.key]}
+                                    </span>
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+
                     {/* Wide screens: one full-width row per status down the sidebar, so every label reads in full */}
-                    <div className="flex gap-1 rounded-2xl bg-gray-100 p-1 lg:flex-col lg:p-1.5">
-                        {TASK_STAGES.map(s => ({ key: s.key, label: s.label, count: counts[s.key] })).map(v => (
+                    <div className="hidden lg:flex flex-col gap-1 rounded-2xl bg-gray-100 p-1.5">
+                        {TASK_STAGES.map(s => (
                             <button
-                                key={v.key}
+                                key={s.key}
                                 type="button"
-                                onClick={() => setView(v.key)}
-                                aria-pressed={view === v.key}
-                                className={`relative flex flex-auto min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 sm:px-3 py-2 text-[13px] min-[400px]:text-sm font-semibold lg:justify-start lg:gap-3 lg:px-3.5 lg:py-2.5 transition-colors duration-200 hover:cursor-pointer ${
-                                    view === v.key ? "text-gray-900" : "text-gray-500 hover:text-gray-800"
+                                onClick={() => setView(s.key)}
+                                aria-pressed={view === s.key}
+                                className={`relative flex min-w-0 items-center gap-3 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors duration-200 hover:cursor-pointer ${
+                                    view === s.key ? "text-gray-900" : "text-gray-500 hover:text-gray-800"
                                 }`}
                             >
                                 {/* The highlight slides from the old tab to the new one */}
-                                {view === v.key && (
+                                {view === s.key && (
                                     <motion.span
                                         layoutId="tasks-view-highlight"
                                         className="absolute inset-0 rounded-xl bg-white shadow-sm"
                                         transition={{ type: "spring", stiffness: 500, damping: 38 }}
                                     />
                                 )}
-                                <FontAwesomeIcon icon={TASK_STAGES.find(s => s.key === v.key)!.icon} className={`relative hidden lg:inline w-4 shrink-0 text-xs ${view === v.key ? "text-blue-600 dark:text-blue-400" : "text-gray-400"}`} />
-                                <span className="relative truncate lg:flex-1 lg:text-left">{v.label}</span>
-                                <span className={`relative min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums lg:min-w-6 lg:py-0.5 transition-colors duration-200 ${view === v.key ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-600"}`}>{v.count}</span>
+                                <FontAwesomeIcon icon={s.icon} className={`relative w-4 shrink-0 text-xs ${view === s.key ? "text-blue-600 dark:text-blue-400" : "text-gray-400"}`} />
+                                <span className="relative truncate flex-1 text-left">{s.label}</span>
+                                <span className={`relative min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs tabular-nums transition-colors duration-200 ${view === s.key ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-600"}`}>{counts[s.key]}</span>
                             </button>
                         ))}
                     </div>
@@ -195,14 +245,15 @@ export default function TasksPage() {
                                 </button>
                             )}
                         </label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+                        {/* Phones: two per row, like the iOS app. Wide screens: one per row down the sidebar */}
+                        <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
                             <Dropdown
                                 label="Role"
                                 fullWidth
                                 tone="gray"
                                 value={roleFilter}
                                 onChange={setRoleFilter}
-                                options={[{ value: "all", label: "All roles", icon: faLayerGroup }, ...myRoles.map(r => ({ value: r.id, label: r.name, icon: faUsers }))]}
+                                options={[{ value: "all", label: "All roles", icon: icon(faLayerGroup) }, ...myRoles.map(r => ({ value: r.id, label: r.name, icon: icon(faUsers) }))]}
                             />
                             <Dropdown
                                 label="Given by"
@@ -211,9 +262,9 @@ export default function TasksPage() {
                                 value={byFilter}
                                 onChange={setByFilter}
                                 options={[
-                                    { value: "all", label: "Given by anyone", icon: faUsers },
-                                    ...assignerOptions.map(([id, name]) => ({ value: id, label: name, icon: faUser })),
-                                    ...(anyUnrecorded ? [{ value: "none", label: "Not recorded (older tasks)", icon: faUser }] : []),
+                                    { value: "all", label: wide ? "Given by anyone" : "Anyone", icon: icon(faUsers) },
+                                    ...assignerOptions.map(([id, name]) => ({ value: id, label: name, icon: icon(faUser) })),
+                                    ...(anyUnrecorded ? [{ value: "none", label: wide ? "Not recorded (older tasks)" : "Not recorded", icon: icon(faUser) }] : []),
                                 ]}
                             />
                             <Dropdown
@@ -222,7 +273,7 @@ export default function TasksPage() {
                                 tone="gray"
                                 value={month}
                                 onChange={setMonth}
-                                options={[{ value: "all", label: "Any month", icon: faCalendarDays }, ...MONTH_OPTIONS.map(m => ({ value: m.key, label: m.label, icon: faCalendar }))]}
+                                options={[{ value: "all", label: "Any month", icon: icon(faCalendarDays) }, ...MONTH_OPTIONS.map(m => ({ value: m.key, label: m.label, icon: icon(faCalendar) }))]}
                             />
                             <Dropdown<DueFilter>
                                 label="Due"
@@ -231,10 +282,10 @@ export default function TasksPage() {
                                 value={dueFilter}
                                 onChange={setDueFilter}
                                 options={[
-                                    { value: "any", label: "Any due date", icon: faCalendarDays },
-                                    { value: "week", label: "Due in the next 7 days", icon: faClock },
-                                    { value: "overdue", label: "Overdue", icon: faTriangleExclamation },
-                                    { value: "none", label: "No due date", icon: faCalendarXmark },
+                                    { value: "any", label: "Any due date", icon: icon(faCalendarDays) },
+                                    { value: "week", label: wide ? "Due in the next 7 days" : "Next 7 days", icon: icon(faClock) },
+                                    { value: "overdue", label: "Overdue", icon: icon(faTriangleExclamation) },
+                                    { value: "none", label: "No due date", icon: icon(faCalendarXmark) },
                                 ]}
                             />
                         </div>
@@ -244,14 +295,14 @@ export default function TasksPage() {
                                 {filtersOn && (
                                     <button
                                         type="button"
-                                        onClick={() => { setSearch(""); setRoleFilter("all"); setByFilter("all"); setMonth("all"); setDueFilter("any"); }}
+                                        onClick={clearFilters}
                                         className="ml-2 font-semibold text-blue-600 hover:text-blue-700 hover:cursor-pointer"
                                     >
                                         Clear filters
                                     </button>
                                 )}
                             </p>
-                            <div className="w-48 lg:w-44 xl:w-48">
+                            <div className="w-40 lg:w-44 xl:w-48">
                                 <Dropdown
                                     label="Sort"
                                     fullWidth
@@ -259,11 +310,11 @@ export default function TasksPage() {
                                     value={sort}
                                     onChange={setSort}
                                     options={[
-                                        { value: "date-desc", label: "Newest first", icon: faArrowDownWideShort },
-                                        { value: "date-asc", label: "Oldest first", icon: faArrowUpWideShort },
-                                        { value: "due", label: "Due soonest", icon: faClock },
-                                        { value: "title-asc", label: "Title A–Z", icon: faArrowDownAZ },
-                                        { value: "title-desc", label: "Title Z–A", icon: faArrowDownZA },
+                                        { value: "date-desc", label: "Newest first", icon: icon(faArrowDownWideShort) },
+                                        { value: "date-asc", label: "Oldest first", icon: icon(faArrowUpWideShort) },
+                                        { value: "due", label: "Due soonest", icon: icon(faClock) },
+                                        { value: "title-asc", label: "Title A–Z", icon: icon(faArrowDownAZ) },
+                                        { value: "title-desc", label: "Title Z–A", icon: icon(faArrowDownZA) },
                                     ]}
                                 />
                             </div>
