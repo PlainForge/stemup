@@ -298,7 +298,7 @@ export default function RolesSelectorPage() {
                             key={role.id}
                             // Members can click anywhere on the card to enter; others use the text on the right
                             onClick={isMember ? () => navigate(`/roles/${role.id}`) : undefined}
-                            className={`group relative flex items-center gap-4 px-5 py-4 rounded-2xl border transition duration-200 hover:shadow-md hover:-translate-y-0.5 ${
+                            className={`group relative flex items-center gap-4 max-sm:gap-3 px-5 py-4 max-sm:px-3.5 max-sm:py-3 rounded-2xl border transition duration-200 hover:shadow-md hover:-translate-y-0.5 ${
                                 isMember ? "hover:cursor-pointer active:translate-y-0" : ""
                             } ${
                                 isActive
@@ -318,7 +318,7 @@ export default function RolesSelectorPage() {
                             <span className="relative shrink-0 transition-transform duration-200 group-hover:scale-105">
                                 <RoleIcon role={role} solid={isActive} />
                                 {isActive && (
-                                    <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-amber-400 text-white ring-2 ring-white dark:ring-gray-900" title="Your default role">
+                                    <span className="absolute -top-1.5 -right-1.5 flex size-5 max-sm:size-[18px] items-center justify-center rounded-full bg-amber-400 text-white ring-2 ring-white dark:ring-gray-900" title="Your default role">
                                         <FontAwesomeIcon icon={faStar} className="text-[9px]" />
                                     </span>
                                 )}
@@ -326,7 +326,7 @@ export default function RolesSelectorPage() {
                                     role="img"
                                     aria-label={role.inviteOnly ? "Invite only" : "Public"}
                                     title={role.inviteOnly ? "Invite only: hidden from the Roles page, people join by invitation" : "Public: anyone can find this role and ask to join"}
-                                    className={`absolute -bottom-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full text-white ring-2 shadow-sm ${
+                                    className={`absolute -bottom-1.5 -right-1.5 flex size-5 max-sm:size-[18px] items-center justify-center rounded-full text-white ring-2 shadow-sm ${
                                         isActive ? "ring-blue-50 dark:ring-gray-900" : "ring-white dark:ring-gray-900"
                                     } ${role.inviteOnly ? "bg-gray-600 dark:bg-gray-500" : "bg-green-600"}`}
                                 >
@@ -335,7 +335,7 @@ export default function RolesSelectorPage() {
                             </span>
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
-                                    <p className="font-semibold truncate">{role.name}</p>
+                                    <p className="font-semibold truncate max-sm:text-sm">{role.name}</p>
                                     {canManageRole(role, user.uid, admins, instructors) && ((requestsPerRole[role.id] || 0) + (submittedPerRole[role.id] || 0)) > 0 && (
                                         <span className="relative flex size-2.5 shrink-0">
                                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75"></span>
@@ -343,11 +343,11 @@ export default function RolesSelectorPage() {
                                         </span>
                                     )}
                                 </div>
-                                <p className="text-sm text-gray-500 truncate">
+                                <p className="text-sm max-sm:text-xs text-gray-500 truncate">
                                     {role.purpose?.trim() || `${memberCount} member${memberCount === 1 ? "" : "s"}`}
                                 </p>
                             </div>
-                            <div className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" onClick={e => e.stopPropagation()}>
+                            <div className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 max-sm:-mr-1" onClick={e => e.stopPropagation()}>
                                 <JoinButton role={role} />
                             </div>
                         </motion.div>
@@ -375,17 +375,17 @@ export default function RolesSelectorPage() {
                     {invites.map(inv => (
                         <motion.div
                             key={inv.id}
-                            className="flex flex-col sm:flex-row sm:items-center md:flex-col md:items-stretch 2xl:flex-row 2xl:items-center gap-3 px-5 py-4 rounded-2xl border border-blue-200 bg-blue-50"
+                            className="flex flex-col sm:flex-row sm:items-center md:flex-col md:items-stretch 2xl:flex-row 2xl:items-center gap-3 px-5 py-4 max-sm:px-3.5 max-sm:py-3 rounded-2xl border border-blue-200 bg-blue-50"
                             initial={{ x: -30, opacity: 0 }}
                             animate={{ x: 0, opacity: 1 }}
                         >
-                            <div className="flex items-center gap-4 min-w-0 flex-1">
+                            <div className="flex items-center gap-4 max-sm:gap-3 min-w-0 flex-1">
                                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
                                     <FontAwesomeIcon icon={inv.as === "instructor" ? faChalkboardUser : faEnvelopeOpenText} />
                                 </span>
                                 <div className="min-w-0">
-                                    <p className="font-semibold truncate">{inv.roleName}</p>
-                                    <p className="text-sm text-gray-500">
+                                    <p className="font-semibold truncate max-sm:text-sm">{inv.roleName}</p>
+                                    <p className="text-sm max-sm:text-xs text-gray-500">
                                         {inv.invitedByName || "An instructor"} invited you as {inv.as === "instructor" ? "an instructor" : "a member"}
                                     </p>
                                 </div>

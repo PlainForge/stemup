@@ -43,7 +43,7 @@ export default function JoinButton({ role } : JoinProps) {
     }, [role, user]);
 
     if (!user || !userData || loading) {
-        return <span className="text-sm text-gray-400">Loading...</span>;
+        return <span className="text-sm max-sm:text-xs text-gray-400">Loading...</span>;
     }
 
     const run = async (action: () => Promise<unknown>) => {
@@ -73,13 +73,14 @@ export default function JoinButton({ role } : JoinProps) {
         });
     });
 
-    const pill = "group/join inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition duration-200 hover:cursor-pointer disabled:opacity-60 disabled:cursor-wait active:scale-95";
+    // Phones: a smaller pill, so it fits beside the role's name in a narrow card
+    const pill = "group/join inline-flex items-center gap-1.5 max-sm:gap-1 rounded-full px-3.5 py-1.5 max-sm:px-2.5 max-sm:py-1 text-sm max-sm:text-xs font-semibold whitespace-nowrap transition duration-200 hover:cursor-pointer disabled:opacity-60 disabled:cursor-wait active:scale-95";
 
     if (isMember) {
         return (
             <button type="button" onClick={() => navigate(`/roles/${role.id}`)} className={`${pill} bg-blue-50 text-blue-700 hover:bg-blue-100 dark:text-blue-300`}>
                 Open
-                <FontAwesomeIcon icon={faArrowRight} className="text-xs transition-transform group-hover/join:translate-x-0.5" />
+                <FontAwesomeIcon icon={faArrowRight} className="text-xs max-sm:text-[10px] transition-transform group-hover/join:translate-x-0.5" />
             </button>
         );
     }
@@ -87,7 +88,7 @@ export default function JoinButton({ role } : JoinProps) {
     if (isAdmin) {
         return (
             <button type="button" onClick={joinAsAdmin} disabled={busy} className={`${pill} bg-blue-600 text-white shadow-sm hover:bg-blue-700 hover:shadow`}>
-                <FontAwesomeIcon icon={busy ? faSpinner : faPlus} className={`text-xs ${busy ? "animate-spin" : ""}`} />
+                <FontAwesomeIcon icon={busy ? faSpinner : faPlus} className={`text-xs max-sm:text-[10px] ${busy ? "animate-spin" : ""}`} />
                 {busy ? "Joining..." : "Join"}
             </button>
         );
@@ -112,12 +113,12 @@ export default function JoinButton({ role } : JoinProps) {
 
     // Invite-only roles take no join requests: people answer their invitation above instead
     if (role.inviteOnly) {
-        return <span className="text-sm font-medium text-gray-400 whitespace-nowrap">Invite only</span>;
+        return <span className="text-sm max-sm:text-xs font-medium text-gray-400 whitespace-nowrap">Invite only</span>;
     }
 
     return (
         <button type="button" onClick={requestRole} disabled={busy} className={`${pill} bg-blue-600 text-white shadow-sm hover:bg-blue-700 hover:shadow`}>
-            <FontAwesomeIcon icon={busy ? faSpinner : faPaperPlane} className={`text-xs ${busy ? "animate-spin" : ""}`} />
+            <FontAwesomeIcon icon={busy ? faSpinner : faPaperPlane} className={`text-xs max-sm:text-[10px] ${busy ? "animate-spin" : ""}`} />
             {busy ? "Sending..." : "Request to Join"}
         </button>
     );
