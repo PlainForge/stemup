@@ -31,7 +31,7 @@ export function listenMessages(path: string, onChange: (messages: ChatMessage[])
     }, err => onError?.(err));
 }
 
-/** Just the newest message at [path] (for the unread dot on a role's Chat tab). */
+/** Just the newest message at [path] (for the unread dot on a role's Chat button). */
 export function listenLatestMessage(path: string, onChange: (message: ChatMessage | null) => void) {
     const q = query(collection(db, path), orderBy("createdAt", "desc"), limit(1));
     return onSnapshot(q, snap => {

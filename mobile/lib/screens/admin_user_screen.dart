@@ -70,7 +70,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
     setState(() => _busy = true);
     try {
       await Db.purgeDeletedAccount(u.uid);
-      if (mounted) context.canPop() ? context.pop() : context.go('/admin');
+      if (mounted) context.canPop() ? context.pop() : context.go('/admin/users');
     } on FirebaseFunctionsException catch (e) {
       if (mounted) {
         await alertDialog(
@@ -96,7 +96,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const LoadingView();
         final u = snap.data;
         if (u == null) {
-          return const PageScaffold(backLabel: 'Users', backPath: '/admin', children: [EmptyState('This account no longer exists.')]);
+          return const PageScaffold(backLabel: 'Users', backPath: '/admin/users', children: [EmptyState('This account no longer exists.')]);
         }
         final level = app.accessOf(u.uid);
         final memberOf = app.roles.where((r) => r.id != globalRoleId && r.members.contains(u.uid)).toList()
@@ -106,7 +106,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
 
         return PageScaffold(
           backLabel: 'Back',
-          backPath: '/admin',
+          backPath: '/admin/users',
           children: [
             _header(context, u, level),
             _accessCard(context, u, level, request),

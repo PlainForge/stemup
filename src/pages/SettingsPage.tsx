@@ -23,8 +23,10 @@ import { BLOCKED_NAME_MESSAGE, isProfaneName } from "../lib/nameFilter";
 import { ABOUT_ME_MAX_CHARS, ABOUT_ME_MAX_WORDS, aboutMeProblem, countWords, tidyAboutMe } from "../lib/aboutMe";
 import { AccessBadge } from "./AdminPage";
 import BackButton from "../components/BackButton";
+import { SectionCards } from "../components/SectionMenu";
 import DangerCard from "../components/DangerCard";
 import { FEEDBACK_LOOK } from "../lib/feedbackLook";
+import PrivacyLink from "../components/PrivacyLink";
 
 /** A gray inset row with a title, a hint under it, and an on/off switch. */
 function SwitchRow({ label, hint, checked, onChange, disabled = false }: {
@@ -319,25 +321,7 @@ export default function Settings() {
                     </div>
 
                     {/* One button per group of settings; each opens its own page */}
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                        {SETTINGS_SECTIONS.map(sec => (
-                            <button
-                                key={sec.key}
-                                type="button"
-                                onClick={() => navigate(`/settings/${sec.key}`)}
-                                className="group flex items-center gap-4 w-full text-left px-5 py-4 rounded-2xl border border-gray-200 bg-white transition duration-200 hover:border-gray-400 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 hover:cursor-pointer"
-                            >
-                                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white">
-                                    <FontAwesomeIcon icon={sec.icon} />
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="block font-semibold">{sec.label}</span>
-                                    <span className="block text-sm text-gray-500 truncate">{sec.hint}</span>
-                                </span>
-                                <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
-                            </button>
-                        ))}
-                    </div>
+                    <SectionCards sections={SETTINGS_SECTIONS} onOpen={key => navigate(`/settings/${key}`)} />
                 </>
             ) : (
             // Wide screens: every section stays listed on the left while one is open
@@ -743,6 +727,8 @@ export default function Settings() {
             </motion.div>
             </div>
             )}
+
+            <PrivacyLink className="mt-6" />
 
             <SemesterResetModal open={showResetModal} onClose={() => setShowResetModal(false)} />
         </motion.div>

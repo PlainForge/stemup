@@ -19,20 +19,41 @@ import '../widgets/role_icons.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/instructor_card.dart';
 import '../widgets/page_scaffold.dart';
-import '../widgets/sliding_tabs.dart';
+import '../widgets/menu_button.dart';
 import 'role_admin.dart';
 
-enum _AdminTab { requests, users, instructors, roles, inactive }
+/// Admin is a menu of buttons, like Settings; each opens its own page at `/admin/<name>`.
+enum _AdminPage {
+  requests('Requests'),
+  users('Users'),
+  instructors('Instructors'),
+  roles('Roles'),
+  inactive('Inactive Users');
+
+  const _AdminPage(this.label);
+  final String label;
+
+  IconData get icon => switch (this) {
+    _AdminPage.requests => FontAwesomeIcons.inbox.data,
+    _AdminPage.users => FontAwesomeIcons.users.data,
+    _AdminPage.instructors => FontAwesomeIcons.chalkboardUser.data,
+    _AdminPage.roles => FontAwesomeIcons.layerGroup.data,
+    _AdminPage.inactive => FontAwesomeIcons.userClock.data,
+  };
+}
 
 class AdminScreen extends StatefulWidget {
-  const AdminScreen({super.key});
+  const AdminScreen({super.key, this.page});
+
+  /// Which page to show; null shows the menu.
+  final String? page;
 
   @override
   State<AdminScreen> createState() => _AdminScreenState();
 }
 
 class _AdminScreenState extends State<AdminScreen> {
-  _AdminTab _tab = _AdminTab.requests;
+  _AdminPage? get _page => _AdminPage.values.where((p) => p.name == widget.page).firstOrNull;
   StreamSubscription<List<UserData>>? _usersSub;
   List<UserData> _users = const [];
   String? _busy;
@@ -40,6 +61,7 @@ class _AdminScreenState extends State<AdminScreen> {
 
   // Inactive Users
   List<OldUserRow>? _inactive;
+  bool _askedInactive = false;
   String? _restoring;
 
   @override
@@ -118,35 +140,50 @@ class _AdminScreenState extends State<AdminScreen> {
     final app = context.watch<AppState>();
     if (!app.isAdmin) return const LoadingView();
 
+    final page = _page;
+    if (page == null) {
+      final waiting = app.adminQueue.length;
+      return PageScaffold(
+        title: 'Admin',
+        subtitle: 'Review requests, manage users and their access, and run any role.',
+        spacing: 12,
+        children: [
+          for (final p in _AdminPage.values)
+            MenuButton(
+              label: p.label,
+              icon: p.icon,
+              badge: p == _AdminPage.requests ? waiting : 0,
+              hint: switch (p) {
+                _AdminPage.requests => waiting > 0 ? '$waiting waiting for you' : 'Nothing waiting right now',
+                _AdminPage.users => 'Everyone active, their access and their stats',
+                _AdminPage.instructors => 'Who they are and the roles they run',
+                _AdminPage.roles => 'Open any role to manage it',
+                _AdminPage.inactive => 'Archived semesters and people to restore',
+              },
+              onPressed: () => context.push('/admin/${p.name}'),
+            ),
+        ],
+      );
+    }
+    if (page == _AdminPage.inactive && !_askedInactive) {
+      _askedInactive = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadInactive();
+      });
+    }
     return PageScaffold(
-      title: 'Admin',
-      subtitle: 'Review requests, manage users and their access, and run any role.',
-      onRefresh: _tab == _AdminTab.inactive ? _loadInactive : null,
+      title: page.label,
+      backLabel: 'Admin',
+      backPath: '/admin',
+      onRefresh: page == _AdminPage.inactive ? _loadInactive : null,
       children: [
-        SlidingTabs<_AdminTab>(
-          tabs: [
-            SlidingTab(_AdminTab.requests, 'Requests', count: app.adminQueue.length),
-            const SlidingTab(_AdminTab.users, 'Users'),
-            const SlidingTab(_AdminTab.instructors, 'Instructors'),
-            const SlidingTab(_AdminTab.roles, 'Roles'),
-            const SlidingTab(_AdminTab.inactive, 'Inactive Users'),
-          ],
-          selected: _tab,
-          onChanged: (t) {
-            setState(() => _tab = t);
-            if (t == _AdminTab.inactive && _inactive == null) _loadInactive();
-          },
-        ),
-        KeyedSubtree(
-          key: ValueKey(_tab),
-          child: switch (_tab) {
-            _AdminTab.requests => _requestsTab(context, app),
-            _AdminTab.users => _usersTab(context, app),
-            _AdminTab.instructors => _instructorsTab(context, app),
-            _AdminTab.roles => _rolesTab(context, app),
-            _AdminTab.inactive => _inactiveTab(context),
-          },
-        ),
+        switch (page) {
+          _AdminPage.requests => _requestsPage(context, app),
+          _AdminPage.users => _usersPage(context, app),
+          _AdminPage.instructors => _instructorsPage(context, app),
+          _AdminPage.roles => _rolesPage(context, app),
+          _AdminPage.inactive => _inactivePage(context),
+        },
       ],
     );
   }
@@ -155,7 +192,7 @@ class _AdminScreenState extends State<AdminScreen> {
 
   // ── Requests ──
 
-  Widget _requestsTab(BuildContext context, AppState app) {
+  Widget _requestsPage(BuildContext context, AppState app) {
     // A role's owner handles its instructors' change requests; admins see them only for roles without one
     final requests = app.adminQueue;
     if (requests.isEmpty) return const EmptyState('No requests right now.');
@@ -239,7 +276,7 @@ class _AdminScreenState extends State<AdminScreen> {
 
   // ── Instructors: each opens their instructor card ──
 
-  Widget _instructorsTab(BuildContext context, AppState app) {
+  Widget _instructorsPage(BuildContext context, AppState app) {
     final active = _users.where((u) => u.isInGlobal && app.instructors.contains(u.uid) && !app.admins.contains(u.uid)).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     return Column(
@@ -247,7 +284,7 @@ class _AdminScreenState extends State<AdminScreen> {
       children: [
         Muted('${active.length} active instructor${active.length == 1 ? '' : 's'}', size: 12, color: Palette.gray400),
         const SizedBox(height: 12),
-        if (active.isEmpty) const EmptyState('No instructors yet. Make someone an Instructor from the Users tab.'),
+        if (active.isEmpty) const EmptyState('No instructors yet. Make someone an Instructor from the Users page.'),
         for (final u in active)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -298,7 +335,7 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
-  Widget _usersTab(BuildContext context, AppState app) {
+  Widget _usersPage(BuildContext context, AppState app) {
     // Active users are everyone still on the global leaderboard; the rest are under Inactive Users
     final active = _users.where((u) => u.isInGlobal).toList()..sort((a, b) => a.name.compareTo(b.name));
     final q = _search.trim().toLowerCase();
@@ -368,7 +405,7 @@ class _AdminScreenState extends State<AdminScreen> {
 
   // ── Roles ──
 
-  Widget _rolesTab(BuildContext context, AppState app) {
+  Widget _rolesPage(BuildContext context, AppState app) {
     final roles = app.roles.where((r) => r.id != globalRoleId).toList()..sort((a, b) => a.name.compareTo(b.name));
     if (roles.isEmpty) return const EmptyState('No roles yet. Create one from the Roles tab.');
     final attention = app.adminAttentionPerRole;
@@ -428,7 +465,7 @@ class _AdminScreenState extends State<AdminScreen> {
 
   // ── Inactive users ──
 
-  Widget _inactiveTab(BuildContext context) {
+  Widget _inactivePage(BuildContext context) {
     final rows = _inactive;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -562,15 +599,17 @@ class _Quote extends StatelessWidget {
   );
 }
 
-/// /admin/roles/:id — an admin running any role, with everything an instructor can do.
 /// Running one role, with everything its instructors can do: /admin/roles/:id
 /// for admins (any role), and /instructor/roles/:id ([instructorMode]) for an
-/// Instructor running one of their roles, under the Instructor tab.
+/// Instructor running one of their roles, under the Instructor tab. Shows a menu
+/// of buttons, or the page ([page], and [section] for Config's pages) one opened.
 class AdminRoleScreen extends StatefulWidget {
-  const AdminRoleScreen({super.key, required this.roleId, this.instructorMode = false});
+  const AdminRoleScreen({super.key, required this.roleId, this.instructorMode = false, this.page, this.section});
 
   final String roleId;
   final bool instructorMode;
+  final String? page;
+  final String? section;
 
   @override
   State<AdminRoleScreen> createState() => _AdminRoleScreenState();
@@ -584,9 +623,18 @@ class _AdminRoleScreenState extends State<AdminRoleScreen> {
   bool _loaded = false;
   List<UserData> _members = const [];
 
+  /// The role as last shown, so its pages open straight away instead of on a loading screen.
+  static ({Role role, List<UserData> members})? _last;
+
   @override
   void initState() {
     super.initState();
+    final last = _last;
+    if (last != null && last.role.id == widget.roleId) {
+      _role = last.role;
+      _members = last.members;
+      _loaded = true;
+    }
     _roleSub = Db.roleStream(widget.roleId).listen((role) {
       if (!mounted) return;
       setState(() {
@@ -618,12 +666,32 @@ class _AdminRoleScreenState extends State<AdminRoleScreen> {
     if (!allowed || !_loaded) return const LoadingView();
     final role = _role;
     final backLabel = instructor ? 'Instructor' : 'Admin';
-    final backPath = instructor ? '/instructor' : '/admin';
+    final backPath = instructor ? '/instructor/roles' : '/admin/roles';
     if (role == null || (instructor && !app.canManage(role))) {
       return PageScaffold(
         backLabel: backLabel,
         backPath: backPath,
         children: [EmptyState(role == null ? 'This role no longer exists.' : "You don't run this role any more.")],
+      );
+    }
+    _last = (role: role, members: _members);
+    final menuPath = '$backPath/${role.id}';
+    final page = RoleAdminPage.of(widget.page);
+    if (page != null) {
+      final section = page == RoleAdminPage.config ? RoleConfigPage.of(widget.section) : null;
+      return PageScaffold(
+        backLabel: section == null ? 'Manage Role' : page.label,
+        backPath: section == null ? menuPath : '$menuPath/${page.name}',
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SectionLabel(role.name, size: 12, padding: EdgeInsets.zero),
+              Heading(section?.label ?? page.label, size: 24),
+            ],
+          ),
+          RoleAdminView(role: role, members: _members, path: menuPath, page: page, section: section),
+        ],
       );
     }
     return PageScaffold(
@@ -658,7 +726,7 @@ class _AdminRoleScreenState extends State<AdminRoleScreen> {
             if (role.purpose.isNotEmpty) ...[const SizedBox(height: 4), Muted(role.purpose)],
           ],
         ),
-        RoleAdminView(role: role, members: _members),
+        RoleAdminView(role: role, members: _members, path: menuPath),
       ],
     );
   }

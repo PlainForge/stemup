@@ -1,17 +1,18 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { collection, doc, getDoc, onSnapshot, query, where } from "firebase/firestore";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { faChevronRight, faInbox, faLayerGroup } from "@fortawesome/free-solid-svg-icons";
 import { db } from "../lib/firebase";
 import { MainContext } from "../context/MainContext";
 import { describeRoleChange, isRoleChange, isRoleStaff, roleOwner, roleService } from "../lib/roleService";
 import { alertDialog, confirmDialog } from "../lib/confirm";
-import { useSlidingIndicator } from "../lib/useSlidingIndicator";
+import { useMenuPage } from "../lib/useMenuPage";
 import type { Role, StemRequest } from "../myDataTypes";
 import Button from "../components/Button";
 import ProfileImg from "../components/ProfileImg";
+import { SectionCards, SectionLayout, type MenuSection } from "../components/SectionMenu";
 import Loading from "./Loading";
 
 type InstructorTab = "roles" | "requests";
@@ -39,10 +40,7 @@ function RoleChip({ role, onClick }: { role: Role | undefined; onClick?: () => v
 export default function InstructorPage() {
     const context = useContext(MainContext);
     const navigate = useNavigate();
-    const [params, setParams] = useSearchParams();
-    const tabParam = params.get("tab") as InstructorTab | null;
-    const tab: InstructorTab = tabParam && TABS.includes(tabParam) ? tabParam : "roles";
-    const tabBar = useSlidingIndicator(tab);
+    const { page: tab, setPage } = useMenuPage(TABS);
 
     const user = context?.user ?? null;
     const loading = context?.loading ?? true;
@@ -137,11 +135,12 @@ export default function InstructorPage() {
         await run(req.id, () => roleService.approveRequest(req), "Couldn't approve the request. Please try again.");
     };
 
-    // Everything listed on the Requests tab, so the count matches what you see there
+    // Everything listed on the Requests page, so the count matches what you see there
     const requestCount = joins.length + toReview.length + mine.length;
-    const tabs: { key: InstructorTab; label: string; badge: number }[] = [
-        { key: "roles", label: "Roles", badge: 0 },
-        { key: "requests", label: "Requests", badge: requestCount },
+    // One button per page, like Settings
+    const sections: (MenuSection & { key: InstructorTab })[] = [
+        { key: "roles", label: "Roles", hint: roles.length > 0 ? `${roles.length} role${roles.length === 1 ? "" : "s"} you run` : "The roles you run", icon: faLayerGroup },
+        { key: "requests", label: "Requests", hint: requestCount > 0 ? `${requestCount} open across your roles` : "Nothing waiting right now", icon: faInbox, badge: requestCount },
     ];
     const openRole = (roleId: string, sub?: string) => navigate(`/instructor/roles/${roleId}${sub ? `?tab=${sub}` : ""}`);
     const card = "bg-white border border-gray-100 rounded-2xl px-4 py-3 flex flex-col gap-3";
@@ -153,31 +152,19 @@ export default function InstructorPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >
-            <div>
+            {/* With a page open, wide screens keep this heading and smaller ones show the page's own */}
+            <div className={tab ? "hidden lg:block" : ""}>
                 <h1 className="text-2xl font-bold">Instructor</h1>
                 <p className="text-sm text-gray-500 mt-0.5">The roles you run, and everything waiting on you across them.</p>
             </div>
 
-            <div ref={tabBar.ref} className="relative flex items-center gap-0.5 sm:gap-1 border-b border-gray-200 overflow-x-auto scrollbar-hide w-full">
-                <span aria-hidden className={`${tabBar.indicatorClass} bg-blue-600`} style={tabBar.indicatorStyle} />
-                {tabs.map(t => (
-                    <div key={t.key} data-active={tab === t.key ? "true" : "false"} className="relative shrink-0">
-                        <button
-                            onClick={() => setParams({ tab: t.key }, { replace: true })}
-                            className={`px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors hover:cursor-pointer ${
-                                tab === t.key ? "text-blue-600" : "text-gray-500 hover:text-gray-800"
-                            }`}
-                        >
-                            {t.label}
-                            {t.badge > 0 && <span className="ml-1.5 bg-blue-500 text-white text-xs px-1.5 py-0.5 rounded-full">{t.badge}</span>}
-                        </button>
-                    </div>
-                ))}
-            </div>
-
+            {!tab ? (
+                <SectionCards sections={sections} onOpen={setPage} className="md:grid-cols-2" />
+            ) : (
+            <SectionLayout label="Instructor" sections={sections} active={tab} onOpen={setPage} onOverview={() => setPage(null)}>
             {/* Roles they run */}
             {tab === "roles" && (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 items-start">
                     {roles.length === 0 ? (
                         <p className="col-span-full text-gray-400 text-sm text-center py-8">
                             You don't run any roles yet. Request a new one from the Roles page, or ask a role's owner to add you.
@@ -220,7 +207,7 @@ export default function InstructorPage() {
                     )}
 
                     {joins.length > 0 && (
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 items-start">
                             <h2 className={`${sectionTitle} col-span-full`}>Join requests</h2>
                             {joins.map(({ role, uid: personUid }) => {
                                 const person = people[personUid];
@@ -254,7 +241,7 @@ export default function InstructorPage() {
                     )}
 
                     {toReview.length > 0 && (
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 items-start">
                             <h2 className={`${sectionTitle} col-span-full`}>Instructor requests</h2>
                             <p className="col-span-full text-xs text-gray-400 -mt-1">You own these roles, so their other instructors ask you first.</p>
                             {toReview.map(req => (
@@ -281,7 +268,7 @@ export default function InstructorPage() {
                     )}
 
                     {mine.length > 0 && (
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 items-start">
                             <h2 className={`${sectionTitle} col-span-full`}>Sent by you</h2>
                             {mine.map(req => {
                                 const role = roleById.get(req.roleId ?? "");
@@ -301,6 +288,8 @@ export default function InstructorPage() {
                         </div>
                     )}
                 </div>
+            )}
+            </SectionLayout>
             )}
         </motion.div>
     );

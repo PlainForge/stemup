@@ -10,8 +10,9 @@ import Loading from './Loading';
 import { MainContext } from '../context/MainContext';
 import Input from '../components/Input';
 import Button from '../components/Button';
+import Dropdown from '../components/Dropdown';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChalkboardUser, faEarthAmericas, faEnvelopeOpenText, faLock, faMagnifyingGlass, faPlus, faStar, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faChalkboardUser, faEarthAmericas, faEnvelopeOpenText, faLock, faMagnifyingGlass, faPlus, faStar, faXmark, faLayerGroup, faCircleCheck, faCirclePlus, faCrown } from '@fortawesome/free-solid-svg-icons';
 import RoleIcon from '../components/RoleIcon';
 import { useNavigate } from 'react-router-dom';
 
@@ -19,6 +20,8 @@ import { useNavigate } from 'react-router-dom';
 
 /** Stable fallback so hooks that depend on these lists don't re-run every render */
 const NO_IDS: string[] = [];
+const FILTER_ICONS = { all: faLayerGroup, joined: faCircleCheck, notJoined: faCirclePlus, instructing: faChalkboardUser, owned: faCrown };
+
 export default function RolesSelectorPage() {
     const context = useContext(MainContext);
     const navigate = useNavigate();
@@ -266,8 +269,25 @@ export default function RolesSelectorPage() {
                     )}
                     </div>
                     {createStatus && <p role="status" className="text-sm text-green-600 dark:text-green-400 lg:order-last lg:basis-full">{createStatus}</p>}
+                    {/* Phones: the filter is a dropdown. Bigger screens have room for a pill each. */}
                     {listed.length > 0 && (
-                    <div role="radiogroup" aria-label="Show roles" className="flex flex-wrap gap-1.5">
+                    <div className="md:hidden">
+                        <Dropdown
+                            label="Show roles"
+                            fullWidth
+                            tone="gray"
+                            value={filter}
+                            onChange={setAccessFilter}
+                            options={filterOptions.map(([key, label]) => ({
+                                value: key,
+                                label: `${key === "all" ? "All roles" : label} (${accessCounts[key]})`,
+                                icon: FILTER_ICONS[key],
+                            }))}
+                        />
+                    </div>
+                    )}
+                    {listed.length > 0 && (
+                    <div role="radiogroup" aria-label="Show roles" className="hidden md:flex flex-wrap gap-1.5">
                         {filterOptions.map(([key, label]) => (
                             <button
                                 key={key}

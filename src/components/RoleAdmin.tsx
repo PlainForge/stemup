@@ -2,7 +2,7 @@ import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, do
 import { alertDialog, confirmDialog, promptDialog } from "../lib/confirm";
 import { roleService, isRoleStaff, canChangeRole, roleOwner, describeRoleChange, isRoleChange } from "../lib/roleService";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { useSlidingIndicator } from "../lib/useSlidingIndicator";
+import { ROLE_ADMIN_PAGES, useMenuPage } from "../lib/useMenuPage";
 import { AnimatePresence, motion } from "motion/react";
 import { useContext, useEffect, useState, type FormEvent } from "react";
 import { db } from "../lib/firebase";
@@ -14,13 +14,12 @@ import Input from "./Input";
 import { Alert } from "./PhraseAlert";
 import ProfileImg from "./ProfileImg";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowRightArrowLeft, faArrowUpWideShort, faCalendar, faCalendarDays, faChevronRight, faComments, faLock, faPalette, faRotate, faTrash, faClock, faInbox, faMagnifyingGlass, faPen, faRotateLeft, faTrashCan, faTriangleExclamation, faUserPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowRightArrowLeft, faArrowUpWideShort, faCalendar, faCalendarDays, faChevronRight, faComments, faLock, faPalette, faRotate, faTrash, faClock, faInbox, faMagnifyingGlass, faPen, faRotateLeft, faTrashCan, faTriangleExclamation, faUserPlus, faXmark, faCirclePlus, faListCheck, faUsers, faChalkboardUser, faGift, faSliders } from "@fortawesome/free-solid-svg-icons";
 import PersonPicker from "./PersonPicker";
 import Dropdown from "./Dropdown";
 import DatePicker from "./DatePicker";
 import RoleIcon from "./RoleIcon";
 import RoleIconPicker from "./RoleIconPicker";
-import BackButton from "./BackButton";
 import { CardAction, Chip, ChipRow, TaskCard, TaskDescription, TaskHeader, type TaskTone } from "./TaskCardParts";
 import { dueInfo, shortDateTime } from "../lib/taskDates";
 import MedalIcon from "./MedalIcon";
@@ -30,6 +29,7 @@ import { GLOBAL_ROLE_ID } from "../lib/firebaseService";
 import TaskThreadButton from "./TaskThread";
 import DangerCard from "./DangerCard";
 import { TASK_STAGES, stageInfo, taskStage, type TaskStage } from "../lib/taskStatus";
+import { SectionCards, SectionLayout, type MenuSection } from "./SectionMenu";
 
 /** Today as "YYYY-MM-DD" in local time (the earliest due date for a new task) */
 function todayKey(): string {
@@ -107,26 +107,19 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
     const [inviteUid, setInviteUid] = useState("");
     const [inviteInstructorUid, setInviteInstructorUid] = useState("");
     const [inviting, setInviting] = useState(false);
-    // The instructor whose card is open (Instructors tab)
+    // The instructor whose card is open (Instructors page)
     const [cardUid, setCardUid] = useState<string | null>(null);
     const [rewardsTitle, setRewardsTitle] = useState(role.rewardsTitle ?? "");
     const [phrase5, setPhrase5] = useState(""); // Rewards title phrase
-    // The open tab lives in the URL (?tab=), so coming back from a member's page lands on the same tab
+    // The menu of buttons, or the page one of them opened (?tab=)
+    const { page, setPage } = useMenuPage(ROLE_ADMIN_PAGES);
+    // The Config page is a list of categories, each with its own page (?section=)
     const [searchParams, setSearchParams] = useSearchParams();
-    const page = searchParams.get("tab") ?? "requests";
-    const setPage = (tab: string) => setSearchParams(p => {
-        const next = new URLSearchParams(p);
-        next.set("tab", tab);
-        next.delete("section");
-        return next;
-    }, { replace: true });
-    // The Config tab is a list of categories, each with its own page (?section=), like Settings
     const configSection = searchParams.get("section");
-    const setConfigSection = (section: string | null) => setSearchParams(p => {
-        const next = new URLSearchParams(p);
-        if (section) next.set("section", section); else next.delete("section");
-        return next;
-    }, { replace: true });
+    const setConfigSection = (section: string | null) => {
+        setSearchParams(section ? { tab: "config", section } : { tab: "config" });
+        window.scrollTo(0, 0);
+    };
     const [userRequested, setUserRequested] = useState<UserData[]>([]);
     const [createTaskFor, setCreateSetTaskFor] = useState<string[]>([]);
     const [assignError, setAssignError] = useState("");
@@ -147,7 +140,6 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
     const [allSubmitted, setAllSubmitted] = useState<SubmittedTask[]>([]);
     const [reassignTaskId, setReassignTaskId] = useState<string | null>(null);
     const [reassignTo, setReassignTo] = useState("");
-    const tabBar = useSlidingIndicator(page);
     const [editTaskId, setEditTaskId] = useState<string | null>(null);
     const [editTitle, setEditTitle] = useState("");
     const [editDesc, setEditDesc] = useState("");
@@ -207,7 +199,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
         setInvites(list);
     }, err => console.error("Error loading invitations:", err)), [role.id]);
 
-    // Active users (everyone still on the global leaderboard), for the Members tab's invite picker
+    // Active users (everyone still on the global leaderboard), for the Members page's invite picker
     const inviteTabOpen = page === "members";
     useEffect(() => {
         if (!inviteTabOpen) return;
@@ -488,8 +480,8 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
     const resetRole = async () => {
         const saveName = await promptDialog(
             canChange
-                ? "Every member's points and tasks completed in this role are saved under this name on the Saved Data tab, then cleared along with all tasks and prizes."
-                : `Name this save. ${approverName} will review the reset; once approved, every member's points and tasks completed are saved under this name on the Saved Data tab, then cleared along with all tasks and prizes.`,
+                ? "Every member's points and tasks completed in this role are saved under this name in the role's Settings (Saved Data), then cleared along with all tasks and prizes."
+                : `Name this save. ${approverName} will review the reset; once approved, every member's points and tasks completed are saved under this name in the role's Settings (Saved Data), then cleared along with all tasks and prizes.`,
             {
                 title: canChange ? "Reset Role" : "Request Reset",
                 confirmLabel: canChange ? "Reset" : "Send Request",
@@ -505,7 +497,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
         try {
             if (canChange) {
                 await roleService.resetRole(role.id, saveName.trim());
-                setPhrase2("Role reset. Its data is on the Saved Data tab.");
+                setPhrase2("Role reset. Its data is in the role's Settings, under Saved Data.");
             } else {
                 await roleService.requestRoleReset(me!.uid, myName, role, saveName);
                 setPhrase2(`Reset requested. ${approverName} will review it.`);
@@ -557,7 +549,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
         if (!confirmDelete) return;
         try {
             await roleService.deleteRole(role.id);
-            navigate("/admin", { replace: true });
+            navigate("/admin?tab=roles", { replace: true });
         } catch (err) {
             console.error(err);
             await alertDialog("Couldn't delete the role. Please try again.", "Delete failed");
@@ -808,47 +800,49 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
         }
     };
 
-    const adminTabs = [
-        { key: "requests", label: "Requests", badge: requested.length + toReview.length },
-        { key: "creation", label: "Assign Task", badge: 0 },
-        { key: "tasks", label: "Tasks", badge: allSubmitted.filter(t => !t.complete).length },
-        { key: "members", label: "Members", badge: 0 },
-        { key: "instructors", label: "Instructors", badge: 0 },
-        { key: "rewards", label: "Rewards", badge: 0 },
-        { key: "config", label: "Config", badge: 0 },
+    const toAccept = requested.length + toReview.length;
+    const toCheck = allSubmitted.filter(t => !t.complete).length;
+    const instructorCount = (role.instructors ?? []).length;
+    const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
+    // One button per page, like Settings
+    const sections: (MenuSection & { key: (typeof ROLE_ADMIN_PAGES)[number] })[] = [
+        { key: "requests", icon: faInbox, label: "Requests", hint: toAccept > 0 ? `${toAccept} waiting for you` : "Nothing waiting right now", badge: toAccept },
+        { key: "creation", icon: faCirclePlus, label: "Assign Task", hint: "Give a task to one or more members" },
+        { key: "tasks", icon: faListCheck, label: "Tasks", hint: toCheck > 0 ? `${toCheck} submitted for review` : "Review, edit and reassign tasks", badge: toCheck },
+        { key: "members", icon: faUsers, label: "Members", hint: `${count(nonAdminMembers.length, "member")} · Invite people and see their stats` },
+        { key: "instructors", icon: faChalkboardUser, label: "Instructors", hint: `${count(instructorCount, "instructor")} running this role` },
+        { key: "rewards", icon: faGift, label: "Rewards", hint: "The title and prizes for the top 3" },
+        { key: "config", icon: faSliders, label: "Config", hint: "Name, icon, messages, privacy and reset" },
     ];
+    const configSections: MenuSection[] = [
+        { key: "general", label: "General", hint: `Name and global leaderboard (${showInGlobal ? "on" : "off"})`, icon: faPen },
+        { key: "icon", label: "Icon", hint: "The icon and color on the Roles page and this role's page", icon: faPalette, media: <RoleIcon role={role} className="transition-transform group-hover:scale-105" /> },
+        { key: "messages", label: "Messages", hint: `Group chat ${messaging.chat ? "on" : "off"} · Task questions ${messaging.taskThreads ? "on" : "off"}`, icon: faComments },
+        ...(canChange ? [{ key: "privacy", label: "Privacy", hint: inviteOnly ? "Invite only: hidden from the Roles page" : "Public: anyone can find it and ask to join", icon: faLock }] : []),
+        { key: "reset", label: "Reset Role", hint: pendingReset ? `Reset waiting for ${waitingOn}` : "Save the leaderboard and start fresh", icon: faRotate },
+        ...(isAdmin ? [{ key: "delete", label: "Delete Role", hint: "Permanently delete this role and its data", icon: faTrash, danger: true }] : []),
+    ];
+    const openConfig = configSections.find(x => x.key === configSection) ?? null;
+
+    if (!page) return <SectionCards sections={sections} onOpen={setPage} />;
 
     return (
-        <motion.div className="w-full flex flex-col gap-4">
-
-            {/* Admin sub-tab bar */}
-            <div ref={tabBar.ref} className="relative flex flex-wrap items-center gap-1 border-b border-gray-200">
-                <span aria-hidden className={`${tabBar.indicatorClass} bg-blue-600`} style={tabBar.indicatorStyle} />
-                {adminTabs.map((tab) => (
-                    <div key={tab.key} data-active={page === tab.key ? "true" : "false"} className="relative shrink-0">
-                        <button
-                            onClick={() => setPage(tab.key)}
-                            className={`px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap hover:cursor-pointer ${
-                                page === tab.key ? "text-blue-600" : "text-gray-500 hover:text-gray-800"
-                            }`}
-                        >
-                            {tab.label}
-                            {tab.badge > 0 && (
-                                <span className="ml-1.5 bg-blue-500 text-white text-xs px-1.5 py-0.5 rounded-full">
-                                    {tab.badge}
-                                </span>
-                            )}
-                        </button>
-                    </div>
-                ))}
-            </div>
+        <SectionLayout
+            label="Manage Role"
+            caption={role.name}
+            sections={sections}
+            active={page}
+            onOpen={setPage}
+            onOverview={() => setPage(null)}
+            sub={page === "config" ? { sections: configSections, active: openConfig?.key ?? null, onOpen: setConfigSection } : undefined}
+        >
 
             {/* Requests */}
-            {page.match("requests") && (
+            {page === "requests" && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
                     {/* Changes the role's other instructors asked for, for the owner (or an admin) to approve */}
                     {(toReview.length > 0 || mine.length > 0) && (
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 items-start">
                             <h2 className="col-span-full text-sm font-semibold uppercase tracking-widest text-gray-400">Instructor requests</h2>
                             {[...toReview, ...mine].map(req => {
                                 const isMine = req.uid === user.uid;
@@ -893,14 +887,14 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                     )}
                     {userRequested.length === 0 ? (
                         <p className="text-gray-400 text-sm text-center py-8">No pending join requests.</p>
-                    ) : <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">{userRequested.map((u) => (
+                    ) : <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 items-start">{userRequested.map((u) => (
                         <motion.div
                             key={u.uid}
-                            className="flex items-center justify-between bg-white border border-gray-100 rounded-2xl px-4 py-3 gap-4"
+                            className="flex flex-wrap items-center justify-between bg-white border border-gray-100 rounded-2xl px-4 py-3 gap-x-4 gap-y-3"
                             initial={{ x: -10, opacity: 0 }}
                             animate={{ x: 0, opacity: 1 }}
                         >
-                            <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex flex-1 basis-40 items-center gap-3 min-w-0">
                                 <ProfileImg src={u.photoURL} alt={u.name} size="xs" />
                                 <span className="font-medium truncate">{u.name}</span>
                             </div>
@@ -914,8 +908,8 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
             )}
 
             {/* Task Creation */}
-            {page.match("creation") && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
+            {page === "creation" && (
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-4 xl:grid-cols-2 items-start">
                     {(() => {
                         const everyone = nonAdminMembers.map(m => m.uid as string);
                         const allPicked = everyone.length > 0 && everyone.every(id => createTaskFor.includes(id));
@@ -1024,7 +1018,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                         );
                     })()}
 
-                    <form id="create" onSubmit={sendTask} className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3 lg:sticky lg:top-24">
+                    <form id="create" onSubmit={sendTask} className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3 xl:sticky xl:top-24">
                         <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Task details</h2>
                         <Input type="text" name="title" placeholder="Title" required={true} autocomplete="false" size="full" />
                         <Input type="text" name="desc" placeholder="Description (optional)" required={false} autocomplete="false" size="full" />
@@ -1041,10 +1035,10 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
             )}
 
             {/* All Tasks */}
-            {page.match("tasks") && (
+            {page === "tasks" && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
                     {/* Search + Filter (one row on wide screens) */}
-                    <div className="grid grid-cols-1 gap-2 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_26rem] lg:items-center">
+                    <div className="grid grid-cols-1 gap-2 xl:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_26rem] xl:items-center">
                         {/* Whose tasks: a member filter, like the invite picker */}
                         <PersonPicker
                             label="Member"
@@ -1146,7 +1140,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             <p className="text-gray-400 text-sm text-center py-8">No pending submissions.</p>
                         );
                         return (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3">
                                 {sorted.map((submitted) => (
                                     <motion.div key={submitted.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
                                         <TaskCard tone="amber">
@@ -1183,7 +1177,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             <p className="text-gray-400 text-sm text-center py-8">No tasks to show.</p>
                         );
                         return (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3">
                                 {sorted.map((task) => {
                                     const submission = allSubmitted.find(s => s.id === task.id && !s.complete);
                                     const overdue = taskIsOverdue(task);
@@ -1297,9 +1291,9 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
             )}
 
             {/* Members */}
-            {page.match("members") && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-3 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
-                    <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3 mb-2 lg:mb-0 lg:sticky lg:top-24">
+            {page === "members" && (
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-3 xl:gap-6 xl:grid-cols-[20rem_minmax(0,1fr)] xl:items-start">
+                    <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3 mb-2 xl:mb-0 xl:sticky xl:top-24">
                         <div>
                             <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Invite someone</h2>
                             <p className="text-sm text-gray-500 mt-1">They'll find the invitation on their Roles page and can accept or decline it.</p>
@@ -1342,7 +1336,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
 
             {/* Instructors */}
             {page === "instructors" && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-4 xl:grid-cols-2 items-start">
                     <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
                         <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Running this role</h2>
                         <p className="text-sm text-gray-500">Instructors here can give, edit and review tasks, accept members and set prizes. The role's owner can also rename or reset it, edit members' stats, kick members and change the rewards title; other instructors send the owner a request for those. Admins can always run every role.</p>
@@ -1402,7 +1396,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
 
             {/* Rewards */}
             {page === "rewards" && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 gap-4 xl:grid-cols-2 items-start">
                     <form onSubmit={saveRewardsTitle} className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
                         <h2 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Rewards title</h2>
                         <p className="text-sm text-gray-500">
@@ -1441,98 +1435,12 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
             )}
 
             {/* Config */}
-            {page.match("config") && (() => {
-                const sections = [
-                    { key: "general", label: "General", hint: `Name and global leaderboard (${showInGlobal ? "on" : "off"})`, icon: faPen },
-                    { key: "icon", label: "Icon", hint: "The icon and color on the Roles page and this role's page", icon: faPalette },
-                    { key: "messages", label: "Messages", hint: `Group chat ${messaging.chat ? "on" : "off"} · Task questions ${messaging.taskThreads ? "on" : "off"}`, icon: faComments },
-                    ...(canChange ? [{ key: "privacy", label: "Privacy", hint: inviteOnly ? "Invite only: hidden from the Roles page" : "Public: anyone can find it and ask to join", icon: faLock }] : []),
-                    { key: "reset", label: "Reset Role", hint: pendingReset ? `Reset waiting for ${waitingOn}` : "Save the leaderboard and start fresh", icon: faRotate },
-                    ...(isAdmin ? [{ key: "delete", label: "Delete Role", hint: "Permanently delete this role and its data", icon: faTrash, danger: true }] : []),
-                ] as { key: string; label: string; hint: string; icon: typeof faPen; danger?: boolean }[];
-                const open = sections.find(x => x.key === configSection) ?? null;
-                const slide = { duration: 0.2, ease: [0.32, 0.72, 0, 1] as const };
-                return (
-                <AnimatePresence mode="wait" initial={false}>
-                {!open ? (
-                    <motion.div key="config-list" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={slide} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                        {sections.map(sec => (
-                            <button
-                                key={sec.key}
-                                type="button"
-                                onClick={() => setConfigSection(sec.key)}
-                                className={`group flex items-center gap-4 w-full text-left px-5 py-4 rounded-2xl border bg-white transition duration-200 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 hover:cursor-pointer ${
-                                    sec.danger ? "border-red-100 hover:border-red-300" : "border-gray-200 hover:border-gray-400"
-                                }`}
-                            >
-                                {sec.key === "icon" ? (
-                                    <RoleIcon role={role} className="transition-transform group-hover:scale-105" />
-                                ) : (
-                                    <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                                        sec.danger
-                                            ? "bg-red-50 text-red-500 group-hover:bg-red-500 group-hover:text-white dark:bg-red-500/15"
-                                            : "bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white"
-                                    }`}>
-                                        <FontAwesomeIcon icon={sec.icon} />
-                                    </span>
-                                )}
-                                <span className="min-w-0 flex-1">
-                                    <span className={`block font-semibold ${sec.danger ? "text-red-600 dark:text-red-400" : ""}`}>{sec.label}</span>
-                                    <span className="block text-sm text-gray-500 truncate">{sec.hint}</span>
-                                </span>
-                                <FontAwesomeIcon icon={faChevronRight} className="shrink-0 text-gray-300 transition duration-200 group-hover:text-gray-600 group-hover:translate-x-1" />
-                            </button>
-                        ))}
-                    </motion.div>
-                ) : (
-                    // Wide screens: every config section stays listed on the left while one is open
-                    <motion.div key="config-open" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }} transition={slide} className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 lg:items-start">
-                    <nav aria-label="Config sections" className="hidden lg:flex flex-col gap-1 sticky top-24">
-                        <button
-                            type="button"
-                            onClick={() => setConfigSection(null)}
-                            className="mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold uppercase tracking-widest text-gray-400 transition-colors duration-200 hover:bg-gray-100 hover:text-gray-700 hover:cursor-pointer"
-                        >
-                            Config
-                        </button>
-                        {sections.map(sec => {
-                            const active = open.key === sec.key;
-                            return (
-                                <button
-                                    key={sec.key}
-                                    type="button"
-                                    onClick={() => setConfigSection(sec.key)}
-                                    aria-current={active ? "page" : undefined}
-                                    className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-200 hover:cursor-pointer ${
-                                        sec.danger
-                                            ? active ? "text-red-600 dark:text-red-400" : "text-red-500 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/15"
-                                            : active ? "text-blue-700 dark:text-blue-300" : "text-gray-600 hover:bg-gray-100"
-                                    }`}
-                                >
-                                    {/* The highlight slides from the old section to the new one */}
-                                    {active && (
-                                        <motion.span
-                                            layoutId="role-config-highlight"
-                                            className={`absolute inset-0 rounded-xl ${sec.danger ? "bg-red-50 dark:bg-red-500/15" : "bg-blue-50"}`}
-                                            transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                                        />
-                                    )}
-                                    <FontAwesomeIcon icon={sec.icon} className="relative w-4 shrink-0" />
-                                    <span className="relative truncate">{sec.label}</span>
-                                </button>
-                            );
-                        })}
-                    </nav>
-                    {/* Each section slides in when it opens */}
-                    <motion.div key={open.key} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }} className={`min-w-0 flex flex-col gap-4 ${open.key === "icon" ? "max-w-6xl" : "max-w-3xl"}`}>
-                        <div className="flex flex-col items-start gap-3">
-                            <span className="lg:hidden"><BackButton label="Config" onClick={() => setConfigSection(null)} /></span>
-                            <h2 className={`text-xl font-bold ${open.danger ? "text-red-600 dark:text-red-400" : ""}`}>{open.label}</h2>
-                        </div>
+            {page === "config" && !openConfig && <SectionCards sections={configSections} onOpen={setConfigSection} className="md:grid-cols-2" />}
+            {page === "config" && openConfig && (
+                    <div className={`flex flex-col gap-4 ${openConfig.key === "icon" ? "max-w-6xl" : "max-w-3xl"}`}>
+                        {openConfig.key === "icon" && <RoleIconPicker role={role} />}
 
-                        {open.key === "icon" && <RoleIconPicker role={role} />}
-
-                        {open.key === "general" && (
+                        {openConfig.key === "general" && (
                             <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-4">
                                 <h3 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Role name</h3>
                                 <p className="text-sm text-gray-500 -mt-2">Currently <span className="font-semibold text-gray-800">{role.name}</span>.{!canChange && ` ${approverName} has to approve a new name.`}</p>
@@ -1543,7 +1451,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                 </form>
                             </div>
                         )}
-                        {open.key === "general" && (
+                        {openConfig.key === "general" && (
                             <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-4">
                                 <h3 className="text-sm font-semibold uppercase tracking-widest text-gray-400">Global Leaderboard</h3>
                                 <div className="flex items-center justify-between gap-4">
@@ -1565,13 +1473,13 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             </div>
                         )}
 
-                        {open.key === "privacy" && canChange && (
+                        {openConfig.key === "privacy" && canChange && (
                             <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-4">
                                 <div className="flex items-center justify-between gap-4">
                                     <div className="min-w-0">
                                         <p className="font-semibold">Invite only</p>
                                         <p className="text-sm text-gray-500">
-                                            When on, {role.name} is hidden from the Roles page for anyone who isn't in it, and nobody can ask to join. People join only when an instructor or admin invites them from the Members tab.
+                                            When on, {role.name} is hidden from the Roles page for anyone who isn't in it, and nobody can ask to join. People join only when an instructor or admin invites them from the Members page.
                                         </p>
                                     </div>
                                     <button
@@ -1587,19 +1495,19 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                 </div>
                                 {inviteOnly && (role.pendingRequests ?? []).length > 0 && (
                                     <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 dark:text-amber-300 dark:bg-amber-500/15 dark:border-amber-500/40">
-                                        {(role.pendingRequests ?? []).length} join request{(role.pendingRequests ?? []).length === 1 ? " is" : "s are"} still waiting from before. You can still accept or decline {(role.pendingRequests ?? []).length === 1 ? "it" : "them"} in the Members tab.
+                                        {(role.pendingRequests ?? []).length} join request{(role.pendingRequests ?? []).length === 1 ? " is" : "s are"} still waiting from before. You can still accept or decline {(role.pendingRequests ?? []).length === 1 ? "it" : "them"} in the Members page.
                                     </p>
                                 )}
                             </div>
                         )}
 
-                        {open.key === "messages" && (
+                        {openConfig.key === "messages" && (
                             <div className="flex flex-col gap-3">
                                 {([
                                     {
                                         feature: "chat" as const,
                                         title: "Group chat",
-                                        text: `A chat with everyone in ${role.name}, on a Chat tab on the role's page. New messages show up as notifications in the iOS app (never by email). Instructors and admins can delete any message.`,
+                                        text: `A chat with everyone in ${role.name}, opened with the Chat button on the role's page. New messages show up as notifications in the iOS app (never by email). Instructors and admins can delete any message.`,
                                     },
                                     {
                                         feature: "taskThreads" as const,
@@ -1668,10 +1576,10 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             </div>
                         )}
 
-                        {open.key === "reset" && (
+                        {openConfig.key === "reset" && (
                             <div className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
                                 <p className="text-sm text-gray-500">
-                                    Saves every member's points and tasks completed under a name you choose (shown with the date on the Saved Data tab), then clears this role's tasks, submissions and prizes and sets everyone back to 0.
+                                    Saves every member's points and tasks completed under a name you choose (shown with the date in the role&apos;s Settings, under Saved Data), then clears this role's tasks, submissions and prizes and sets everyone back to 0.
                                     {!canChange && ` ${approverName} has to approve it first.`}
                                 </p>
                                 {pendingReset ? (
@@ -1688,7 +1596,7 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                             </div>
                         )}
 
-                        {open.key === "delete" && isAdmin && (
+                        {openConfig.key === "delete" && isAdmin && (
                             <DangerCard
                                 icon={faTrash}
                                 title={`Delete ${role.name}`}
@@ -1697,13 +1605,8 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                 onClick={deleteRole}
                             />
                         )}
-                    </motion.div>
-                    </motion.div>
-                )}
-                </AnimatePresence>
-                );
-            })()}
-
-        </motion.div>
+                    </div>
+            )}
+        </SectionLayout>
     );
 }

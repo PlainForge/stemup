@@ -70,7 +70,11 @@ class _RoleMemberScreenState extends State<RoleMemberScreen> {
     super.dispose();
   }
 
-  String get _backPath => GoRouterState.of(context).uri.path.split('/members/').first;
+  /// The role's page, or Manage Role's Members page when this was opened from there.
+  String get _backPath {
+    final base = GoRouterState.of(context).uri.path.split('/members/').first;
+    return base.startsWith('/roles/') ? base : '$base/members';
+  }
 
   Future<void> _kick(Role role, UserData m) async {
     final app = context.read<AppState>();

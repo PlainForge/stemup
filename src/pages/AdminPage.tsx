@@ -1,15 +1,15 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { faChalkboardUser, faChevronRight, faInbox, faLayerGroup, faUserClock, faUsers } from "@fortawesome/free-solid-svg-icons";
 import { db } from "../lib/firebase";
 import { MainContext } from "../context/MainContext";
 import { GLOBAL_ROLE_ID } from "../lib/firebaseService";
 import { describeRoleChange, isRoleChange, roleOwner, roleService } from "../lib/roleService";
 import { alertDialog, confirmDialog } from "../lib/confirm";
-import { useSlidingIndicator } from "../lib/useSlidingIndicator";
+import { useMenuPage } from "../lib/useMenuPage";
 import { ACCESS_LABELS, type AccessLevel, type Role, type StemRequest, type UserRoleData } from "../myDataTypes";
 import Loading from "./Loading";
 import Button from "../components/Button";
@@ -17,6 +17,7 @@ import ProfileImg from "../components/ProfileImg";
 import InactiveUsers from "../components/InactiveUsers";
 import InstructorCard from "../components/InstructorCard";
 import RoleIcon from "../components/RoleIcon";
+import { SectionCards, SectionLayout, type MenuSection } from "../components/SectionMenu";
 
 type AdminTab = "requests" | "users" | "instructors" | "roles" | "inactive";
 const TABS: AdminTab[] = ["requests", "users", "instructors", "roles", "inactive"];
@@ -47,10 +48,7 @@ export function AccessBadge({ level }: { level: AccessLevel }) {
 export default function AdminPage() {
     const context = useContext(MainContext);
     const navigate = useNavigate();
-    const [params, setParams] = useSearchParams();
-    const tabParam = params.get("tab") as AdminTab | null;
-    const tab: AdminTab = tabParam && TABS.includes(tabParam) ? tabParam : "requests";
-    const tabBar = useSlidingIndicator(tab);
+    const { page: tab, setPage } = useMenuPage(TABS);
 
     const user = context?.user ?? null;
     const loading = context?.loading ?? true;
@@ -157,12 +155,14 @@ export default function AdminPage() {
         await run(req.id, () => roleService.approveRequest(req), "Couldn't approve the request. Please try again.");
     };
 
-    const tabs: { key: AdminTab; label: string; badge: number }[] = [
-        { key: "requests", label: "Requests", badge: shownRequests.length },
-        { key: "users", label: "Users", badge: 0 },
-        { key: "instructors", label: "Instructors", badge: 0 },
-        { key: "roles", label: "Roles", badge: 0 },
-        { key: "inactive", label: "Inactive Users", badge: 0 },
+    const activeInstructors = users.filter(u => instructors.includes(u.uid) && !admins.includes(u.uid));
+    // One button per page, like Settings
+    const sections: (MenuSection & { key: AdminTab })[] = [
+        { key: "requests", label: "Requests", hint: shownRequests.length > 0 ? `${shownRequests.length} waiting for you` : "Nothing waiting right now", icon: faInbox, badge: shownRequests.length },
+        { key: "users", label: "Users", hint: "Everyone active, their access and their stats", icon: faUsers },
+        { key: "instructors", label: "Instructors", hint: "Who they are and the roles they run", icon: faChalkboardUser },
+        { key: "roles", label: "Roles", hint: "Open any role to manage it", icon: faLayerGroup },
+        { key: "inactive", label: "Inactive Users", hint: "Archived semesters and people to restore", icon: faUserClock },
     ];
 
     const q = search.trim().toLowerCase();
@@ -174,31 +174,19 @@ export default function AdminPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >
-            <div>
+            {/* With a page open, wide screens keep this heading and smaller ones show the page's own */}
+            <div className={tab ? "hidden lg:block" : ""}>
                 <h1 className="text-2xl font-bold">Admin</h1>
                 <p className="text-sm text-gray-500 mt-0.5">Review requests, manage users and their access, and run any role.</p>
             </div>
 
-            <div ref={tabBar.ref} className="relative flex items-center gap-0.5 sm:gap-1 border-b border-gray-200 overflow-x-auto scrollbar-hide w-full">
-                <span aria-hidden className={`${tabBar.indicatorClass} bg-blue-600`} style={tabBar.indicatorStyle} />
-                {tabs.map(t => (
-                    <div key={t.key} data-active={tab === t.key ? "true" : "false"} className="relative shrink-0">
-                        <button
-                            onClick={() => setParams({ tab: t.key }, { replace: true })}
-                            className={`px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors hover:cursor-pointer ${
-                                tab === t.key ? "text-blue-600" : "text-gray-500 hover:text-gray-800"
-                            }`}
-                        >
-                            {t.label}
-                            {t.badge > 0 && <span className="ml-1.5 bg-blue-500 text-white text-xs px-1.5 py-0.5 rounded-full">{t.badge}</span>}
-                        </button>
-                    </div>
-                ))}
-            </div>
-
+            {!tab ? (
+                <SectionCards sections={sections} onOpen={setPage} />
+            ) : (
+            <SectionLayout label="Admin" sections={sections} active={tab} onOpen={setPage} onOverview={() => setPage(null)}>
             {/* Requests */}
             {tab === "requests" && (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 items-start">
                     {shownRequests.length === 0 ? (
                         <p className="col-span-full text-gray-400 text-sm text-center py-8">No requests right now.</p>
                     ) : shownRequests.map(req => (
@@ -253,7 +241,7 @@ export default function AdminPage() {
 
             {/* Active users */}
             {tab === "users" && (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 items-start">
                     <input
                         type="text"
                         value={search}
@@ -296,13 +284,12 @@ export default function AdminPage() {
 
             {/* Active instructors: each opens their instructor card */}
             {tab === "instructors" && (() => {
-                const active = users.filter(u => instructors.includes(u.uid) && !admins.includes(u.uid));
                 return (
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
-                        <p className="col-span-full text-xs text-gray-400">{active.length} active instructor{active.length === 1 ? "" : "s"}</p>
-                        {active.length === 0 ? (
-                            <p className="col-span-full text-gray-400 text-sm text-center py-8">No instructors yet. Make someone an Instructor from the Users tab.</p>
-                        ) : active.map(row => {
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 items-start">
+                        <p className="col-span-full text-xs text-gray-400">{activeInstructors.length} active instructor{activeInstructors.length === 1 ? "" : "s"}</p>
+                        {activeInstructors.length === 0 ? (
+                            <p className="col-span-full text-gray-400 text-sm text-center py-8">No instructors yet. Make someone an Instructor from the Users page.</p>
+                        ) : activeInstructors.map(row => {
                             const running = roles.filter(r => (r.instructors ?? []).includes(row.uid));
                             return (
                                 <button
@@ -332,7 +319,7 @@ export default function AdminPage() {
 
             {/* Roles */}
             {tab === "roles" && (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 items-start">
                     {roles.length === 0 ? (
                         <p className="col-span-full text-gray-400 text-sm text-center py-8">No roles yet. Create one from the Roles page.</p>
                     ) : roles.map(role => {
@@ -364,6 +351,8 @@ export default function AdminPage() {
             )}
 
             {tab === "inactive" && <InactiveUsers />}
+            </SectionLayout>
+            )}
         </motion.div>
     );
 }

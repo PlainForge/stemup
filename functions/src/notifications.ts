@@ -237,7 +237,7 @@ export const notifyOnRequestDecision = onDocumentDeleted({ document: "requests/{
           : { title: "Role request declined", body: `Your request to create "${req.roleName}" was declined.`, path: "/roles" };
       case "resetRole":
         return ok
-          ? { title: "Role reset", body: `${req.roleName} was reset. Its leaderboard is saved as "${req.saveName}" on the Saved Data tab.`, path: `/roles/${req.roleId}` }
+          ? { title: "Role reset", body: `${req.roleName} was reset. Its leaderboard is saved as "${req.saveName}" in the role's Settings, under Saved Data.`, path: `/roles/${req.roleId}` }
           : { title: "Reset declined", body: `Your request to reset ${req.roleName} was declined.`, path: `/roles/${req.roleId}` };
       default: {
         const action = roleChangeAction(req);

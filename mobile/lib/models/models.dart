@@ -531,7 +531,7 @@ class SnapshotEntry {
   );
 }
 
-/// A role's leaderboard saved when it was reset (the role page's Saved Data tab).
+/// A role's leaderboard saved when it was reset (Saved Data in the role page's Settings).
 class LeaderboardSnapshot {
   final String id;
   final String roleId;

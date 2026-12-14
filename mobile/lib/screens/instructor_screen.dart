@@ -18,20 +18,29 @@ import '../widgets/buttons.dart';
 import '../widgets/common.dart';
 import '../widgets/role_icons.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/menu_button.dart';
 import '../widgets/page_scaffold.dart';
-import '../widgets/sliding_tabs.dart';
 
-enum _InstructorTab { roles, requests }
+/// Instructor is a menu of buttons, like Settings; each opens its own page at `/instructor/<name>`.
+enum _InstructorPage {
+  roles('Roles'),
+  requests('Requests');
+
+  const _InstructorPage(this.label);
+  final String label;
+}
 
 class InstructorScreen extends StatefulWidget {
-  const InstructorScreen({super.key});
+  const InstructorScreen({super.key, this.page});
+
+  /// Which page to show; null shows the menu.
+  final String? page;
 
   @override
   State<InstructorScreen> createState() => _InstructorScreenState();
 }
 
 class _InstructorScreenState extends State<InstructorScreen> {
-  _InstructorTab _tab = _InstructorTab.roles;
   StreamSubscription<List<UserData>>? _peopleSub;
   String _peopleKey = '';
   Map<String, UserData> _people = const {};
@@ -101,33 +110,47 @@ class _InstructorScreenState extends State<InstructorScreen> {
     final toReview = app.instructorChangesToReview;
     final mine = app.adminRequests.where((r) => r.type?.isRoleChange == true && r.uid == me && roleById.containsKey(r.roleId)).toList();
 
+    final page = _InstructorPage.values.where((p) => p.name == widget.page).firstOrNull;
+    if (page == null) {
+      // Everything listed on the Requests page, so the count matches what you see there
+      final open = joins.length + toReview.length + mine.length;
+      return PageScaffold(
+        title: 'Instructor',
+        subtitle: 'The roles you run, and everything waiting on you across them.',
+        spacing: 12,
+        children: [
+          MenuButton(
+            label: _InstructorPage.roles.label,
+            hint: roles.isEmpty ? 'The roles you run' : '${roles.length} role${roles.length == 1 ? '' : 's'} you run',
+            icon: FontAwesomeIcons.layerGroup.data,
+            onPressed: () => context.push('/instructor/roles'),
+          ),
+          MenuButton(
+            label: _InstructorPage.requests.label,
+            hint: open > 0 ? '$open open across your roles' : 'Nothing waiting right now',
+            icon: FontAwesomeIcons.inbox.data,
+            badge: open,
+            onPressed: () => context.push('/instructor/requests'),
+          ),
+        ],
+      );
+    }
     return PageScaffold(
-      title: 'Instructor',
-      subtitle: 'The roles you run, and everything waiting on you across them.',
+      title: page.label,
+      backLabel: 'Instructor',
+      backPath: '/instructor',
       children: [
-        SlidingTabs<_InstructorTab>(
-          tabs: [
-            const SlidingTab(_InstructorTab.roles, 'Roles'),
-            // Everything listed on the Requests tab, so the count matches what you see there
-            SlidingTab(_InstructorTab.requests, 'Requests', count: joins.length + toReview.length + mine.length),
-          ],
-          selected: _tab,
-          onChanged: (t) => setState(() => _tab = t),
-        ),
-        KeyedSubtree(
-          key: ValueKey(_tab),
-          child: switch (_tab) {
-            _InstructorTab.roles => _rolesTab(context, app, roles, toReview),
-            _InstructorTab.requests => _requestsTab(context, roleById, joins, toReview, mine),
-          },
-        ),
+        switch (page) {
+          _InstructorPage.roles => _rolesPage(context, app, roles, toReview),
+          _InstructorPage.requests => _requestsPage(context, roleById, joins, toReview, mine),
+        },
       ],
     );
   }
 
   // ── Roles they run ──
 
-  Widget _rolesTab(BuildContext context, AppState app, List<Role> roles, List<StemRequest> toReview) {
+  Widget _rolesPage(BuildContext context, AppState app, List<Role> roles, List<StemRequest> toReview) {
     if (roles.isEmpty) {
       return const EmptyState("You don't run any roles yet. Request a new one from the Roles tab, or ask a role's owner to add you.");
     }
@@ -198,7 +221,7 @@ class _InstructorScreenState extends State<InstructorScreen> {
 
   // ── Requests across all their roles ──
 
-  Widget _requestsTab(
+  Widget _requestsPage(
     BuildContext context,
     Map<String, Role> roleById,
     List<({Role role, String uid})> joins,
@@ -231,7 +254,7 @@ class _InstructorScreenState extends State<InstructorScreen> {
 
   /// Which role a request is in; tapping it opens that role.
   Widget _roleChip(BuildContext context, Role? role) => Pressable(
-    onPressed: role == null ? null : () => _openRole(role.id),
+    onPressed: role == null ? null : () => context.push('/instructor/roles/${role.id}/requests'),
     child: Container(
       constraints: const BoxConstraints(maxWidth: 150),
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),

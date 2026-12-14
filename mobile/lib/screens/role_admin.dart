@@ -16,28 +16,72 @@ import '../state/app_state.dart';
 import '../theme/palette.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
-import '../widgets/motion.dart';
-import '../widgets/page_scaffold.dart' show BackPill;
 import '../widgets/role_icon_picker.dart';
 import '../widgets/role_icons.dart';
 import '../widgets/date_field.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/instructor_card.dart';
-import '../widgets/sliding_tabs.dart';
+import '../widgets/menu_button.dart';
 import 'task_widgets.dart';
 
-enum _AdminTab { requests, creation, tasks, members, instructors, rewards, config }
+/// Managing a role is a menu of buttons, like Settings; each opens its own page.
+enum RoleAdminPage {
+  requests('Requests'),
+  creation('Assign Task'),
+  tasks('Tasks'),
+  members('Members'),
+  instructors('Instructors'),
+  rewards('Rewards'),
+  config('Config');
+
+  const RoleAdminPage(this.label);
+  final String label;
+
+  static RoleAdminPage? of(String? name) => values.where((p) => p.name == name).firstOrNull;
+
+  IconData get icon => switch (this) {
+    RoleAdminPage.requests => FontAwesomeIcons.inbox.data,
+    RoleAdminPage.creation => FontAwesomeIcons.circlePlus.data,
+    RoleAdminPage.tasks => FontAwesomeIcons.listCheck.data,
+    RoleAdminPage.members => FontAwesomeIcons.users.data,
+    RoleAdminPage.instructors => FontAwesomeIcons.chalkboardUser.data,
+    RoleAdminPage.rewards => FontAwesomeIcons.gift.data,
+    RoleAdminPage.config => FontAwesomeIcons.sliders.data,
+  };
+}
+
+/// The Config page's categories, each with its own page.
+enum RoleConfigPage {
+  general('General'),
+  icon('Icon'),
+  messages('Messages'),
+  privacy('Privacy'),
+  reset('Reset Role'),
+  delete('Delete Role');
+
+  const RoleConfigPage(this.label);
+  final String label;
+
+  static RoleConfigPage? of(String? name) => values.where((p) => p.name == name).firstOrNull;
+}
 
 /// All, the review queue, or one of the three statuses
 enum _TaskFilter { all, submitted, todo, inProgress, completed }
 
 class RoleAdminView extends StatefulWidget {
-  const RoleAdminView({super.key, required this.role, required this.members});
+  const RoleAdminView({super.key, required this.role, required this.members, required this.path, this.page, this.section});
 
   final Role role;
 
   /// Members with this role's stats as points/taskCompleted.
   final List<UserData> members;
+
+  /// Where this role's menu is (`/admin/roles/<id>` or `/instructor/roles/<id>`); its pages are under it.
+  final String path;
+
+  /// The open page, or null for the menu.
+  final RoleAdminPage? page;
+  final RoleConfigPage? section;
 
   @override
   State<RoleAdminView> createState() => _RoleAdminViewState();
@@ -48,7 +92,6 @@ class _RoleAdminViewState extends State<RoleAdminView> {
   StreamSubscription<List<UserData>>? _requestersSub;
   String _requestersKey = '';
 
-  _AdminTab _tab = _AdminTab.requests;
   List<Task> _tasks = const [];
   List<SubmittedTask> _submitted = const [];
   List<UserData> _requesters = const [];
@@ -153,46 +196,53 @@ class _RoleAdminViewState extends State<RoleAdminView> {
     // Requests the signed-in person can approve, and the ones they sent
     final toReview = app.canChangeRole(role) ? _roleRequests.where((r) => r.uid != me).toList() : <StemRequest>[];
     final mine = _roleRequests.where((r) => r.uid == me).toList();
+    return switch (widget.page) {
+      null => _menu(context, app, toReview.length),
+      RoleAdminPage.requests => _requestsPage(context, toReview, mine),
+      RoleAdminPage.creation => _AssignTaskForm(role: role, members: _nonAdmins(app)),
+      RoleAdminPage.tasks => _tasksPage(context, app),
+      RoleAdminPage.members => _membersPage(context, app),
+      RoleAdminPage.instructors => _InstructorsPage(role: role),
+      RoleAdminPage.rewards => _RewardsForm(role: role, approver: _approver),
+      RoleAdminPage.config => _ConfigPages(
+        role: role,
+        approver: _approver,
+        roleRequests: _roleRequests,
+        open: widget.section,
+        onOpen: (s) => context.push('${widget.path}/config/${s.name}'),
+      ),
+    };
+  }
+
+  /// One button per page.
+  Widget _menu(BuildContext context, AppState app, int changes) {
+    final toAccept = role.pendingRequests.length + changes;
+    final toCheck = _submitted.where((s) => !s.complete).length;
+    String count(int n, String thing) => '$n $thing${n == 1 ? '' : 's'}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
       children: [
-        SlidingTabs<_AdminTab>(
-          tabs: [
-            SlidingTab(_AdminTab.requests, 'Requests', count: role.pendingRequests.length + toReview.length),
-            const SlidingTab(_AdminTab.creation, 'Assign Task'),
-            SlidingTab(_AdminTab.tasks, 'Tasks', count: _submitted.where((s) => !s.complete).length),
-            const SlidingTab(_AdminTab.members, 'Members'),
-            const SlidingTab(_AdminTab.instructors, 'Instructors'),
-            const SlidingTab(_AdminTab.rewards, 'Rewards'),
-            const SlidingTab(_AdminTab.config, 'Config'),
-          ],
-          selected: _tab,
-          onChanged: (t) => setState(() => _tab = t),
-        ),
-        const SizedBox(height: 16),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          transitionBuilder: (child, a) => FadeTransition(
-            opacity: a,
-            child: SlideTransition(
-              position: Tween(begin: const Offset(0, .02), end: Offset.zero).animate(a),
-              child: child,
-            ),
-          ),
-          layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-          child: KeyedSubtree(
-            key: ValueKey(_tab),
-            child: switch (_tab) {
-              _AdminTab.requests => _requestsTab(context, toReview, mine),
-              _AdminTab.creation => _AssignTaskForm(role: role, members: _nonAdmins(app)),
-              _AdminTab.tasks => _tasksTab(context, app),
-              _AdminTab.members => _membersTab(context, app),
-              _AdminTab.instructors => _InstructorsTab(role: role),
-              _AdminTab.rewards => _RewardsForm(role: role, approver: _approver),
-              _AdminTab.config => _ConfigTab(role: role, approver: _approver, roleRequests: _roleRequests),
+        for (final p in RoleAdminPage.values)
+          MenuButton(
+            label: p.label,
+            icon: p.icon,
+            badge: switch (p) {
+              RoleAdminPage.requests => toAccept,
+              RoleAdminPage.tasks => toCheck,
+              _ => 0,
             },
+            hint: switch (p) {
+              RoleAdminPage.requests => toAccept > 0 ? '$toAccept waiting for you' : 'Nothing waiting right now',
+              RoleAdminPage.creation => 'Give a task to one or more members',
+              RoleAdminPage.tasks => toCheck > 0 ? '$toCheck submitted for review' : 'Review, edit and reassign tasks',
+              RoleAdminPage.members => '${count(_nonAdmins(app).length, 'member')} · Invite people and see their stats',
+              RoleAdminPage.instructors => '${count(role.instructors.length, 'instructor')} running this role',
+              RoleAdminPage.rewards => 'The title and prizes for the top 3',
+              RoleAdminPage.config => 'Name, icon, messages, privacy and reset',
+            },
+            onPressed: () => context.push('${widget.path}/${p.name}'),
           ),
-        ),
       ],
     );
   }
@@ -228,7 +278,7 @@ class _RoleAdminViewState extends State<RoleAdminView> {
 
   // ── Requests ──
 
-  Widget _requestsTab(BuildContext context, List<StemRequest> toReview, List<StemRequest> mine) {
+  Widget _requestsPage(BuildContext context, List<StemRequest> toReview, List<StemRequest> mine) {
     final list = _requesters.where((u) => role.pendingRequests.contains(u.uid)).toList();
     final changes = [...toReview, ...mine];
     if (list.isEmpty && changes.isEmpty) return const EmptyState('No pending requests.');
@@ -335,7 +385,7 @@ class _RoleAdminViewState extends State<RoleAdminView> {
 
   // ── Tasks ──
 
-  Widget _tasksTab(BuildContext context, AppState app) {
+  Widget _tasksPage(BuildContext context, AppState app) {
     final q = _filters.query;
     bool matches(String title, String name) => q.isEmpty || title.toLowerCase().contains(q) || name.toLowerCase().contains(q);
 
@@ -407,7 +457,7 @@ class _RoleAdminViewState extends State<RoleAdminView> {
 
   // ── Members ──
 
-  Widget _membersTab(BuildContext context, AppState app) {
+  Widget _membersPage(BuildContext context, AppState app) {
     final list = _nonAdmins(app);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -432,7 +482,7 @@ class _RoleAdminViewState extends State<RoleAdminView> {
               ],
             ),
             actions: [Icon(FontAwesomeIcons.chevronRight.data, size: 14, color: Palette.resolve(context, Palette.gray300))],
-            onPressed: () => context.push('${GoRouterState.of(context).uri.path}/members/${list[i].uid}'),
+            onPressed: () => context.push('${widget.path}/members/${list[i].uid}'),
           ),
       ],
     );
@@ -1247,16 +1297,16 @@ class PendingNotice extends StatelessWidget {
 
 // ── Instructors ─────────────────────────────────────────────────────────
 
-class _InstructorsTab extends StatefulWidget {
-  const _InstructorsTab({required this.role});
+class _InstructorsPage extends StatefulWidget {
+  const _InstructorsPage({required this.role});
 
   final Role role;
 
   @override
-  State<_InstructorsTab> createState() => _InstructorsTabState();
+  State<_InstructorsPage> createState() => _InstructorsPageState();
 }
 
-class _InstructorsTabState extends State<_InstructorsTab> {
+class _InstructorsPageState extends State<_InstructorsPage> {
   StreamSubscription<List<UserData>>? _sub;
   String _key = '';
   List<UserData> _people = const [];
@@ -1510,8 +1560,12 @@ class _InviteSectionState extends State<_InviteSection> {
   }
 }
 
-class _ConfigTab extends StatefulWidget {
-  const _ConfigTab({required this.role, required this.approver, required this.roleRequests});
+class _ConfigPages extends StatefulWidget {
+  const _ConfigPages({required this.role, required this.approver, required this.roleRequests, required this.open, required this.onOpen});
+
+  /// The open category, or null for the list.
+  final RoleConfigPage? open;
+  final ValueChanged<RoleConfigPage> onOpen;
 
   final Role role;
 
@@ -1522,13 +1576,10 @@ class _ConfigTab extends StatefulWidget {
   final List<StemRequest> roleRequests;
 
   @override
-  State<_ConfigTab> createState() => _ConfigTabState();
+  State<_ConfigPages> createState() => _ConfigPagesState();
 }
 
-/// The Config tab's categories, each with its own page (like Settings).
-enum _ConfigPage { general, icon, messages, privacy, reset, delete }
-
-class _ConfigTabState extends State<_ConfigTab> {
+class _ConfigPagesState extends State<_ConfigPages> {
   final _name = TextEditingController();
   bool _resetting = false;
 
@@ -1586,9 +1637,6 @@ class _ConfigTabState extends State<_ConfigTab> {
     }
   }
 
-  /// The open category, or null for the list.
-  _ConfigPage? _open;
-
   @override
   void dispose() {
     _name.dispose();
@@ -1621,8 +1669,8 @@ class _ConfigTabState extends State<_ConfigTab> {
       context,
       title: canChange ? 'Reset Role' : 'Request Reset',
       message: canChange
-          ? "Every member's points and tasks completed in this role are saved under this name on the Saved Data tab, then cleared along with all tasks and prizes."
-          : "Name this save. ${_cap(widget.approver)} will review the reset; once approved, every member's points and tasks completed are saved under this name on the Saved Data tab, then cleared along with all tasks and prizes.",
+          ? "Every member's points and tasks completed in this role are saved under this name in the role's Settings (Saved Data), then cleared along with all tasks and prizes."
+          : "Name this save. ${_cap(widget.approver)} will review the reset; once approved, every member's points and tasks completed are saved under this name in the role's Settings (Saved Data), then cleared along with all tasks and prizes.",
       placeholder: 'e.g. ${DateFormat('MMMM y', 'en_US').format(DateTime.now())}',
       confirmLabel: canChange ? 'Reset' : 'Send Request',
       destructive: canChange,
@@ -1636,7 +1684,7 @@ class _ConfigTabState extends State<_ConfigTab> {
     try {
       if (canChange) {
         await Db.resetRole(widget.role.id, saveName.trim());
-        if (mounted) showToast(context, 'Role reset. Its data is on the Saved Data tab.');
+        if (mounted) showToast(context, "Role reset. Its data is in the role's Settings, under Saved Data.");
       } else {
         await Db.requestRoleReset(app.user!.uid, app.userData?.name ?? '', widget.role, saveName);
         if (mounted) showToast(context, 'Reset requested. ${_cap(widget.approver)} will review it.');
@@ -1658,7 +1706,7 @@ class _ConfigTabState extends State<_ConfigTab> {
       destructive: true,
     );
     if (!ok) return;
-    router.go('/admin');
+    router.go('/admin/roles');
     await Db.deleteRole(widget.role.id);
   }
 
@@ -1673,24 +1721,21 @@ class _ConfigTabState extends State<_ConfigTab> {
     final resets = widget.roleRequests.where((r) => r.type == RequestType.resetRole);
     final pending = resets.where((r) => r.uid == me).firstOrNull ?? (canChange ? null : resets.firstOrNull);
     final role = widget.role;
-    final sections = <({_ConfigPage key, String label, String hint, IconData icon, bool danger})>[
+    final sections = <({RoleConfigPage key, String hint, IconData icon, bool danger})>[
       (
-        key: _ConfigPage.general,
-        label: 'General',
+        key: RoleConfigPage.general,
         hint: 'Name and global leaderboard (${on ? 'on' : 'off'})',
         icon: FontAwesomeIcons.pen.data,
         danger: false,
       ),
       (
-        key: _ConfigPage.icon,
-        label: 'Icon',
+        key: RoleConfigPage.icon,
         hint: "The icon and color on the Roles screen and this role's page",
         icon: FontAwesomeIcons.palette.data,
         danger: false,
       ),
       (
-        key: _ConfigPage.messages,
-        label: 'Messages',
+        key: RoleConfigPage.messages,
         hint: 'Group chat ${role.chatEnabled ? 'on' : 'off'} · Task questions ${role.taskThreadsEnabled ? 'on' : 'off'}',
         icon: FontAwesomeIcons.comments.data,
         danger: false,
@@ -1698,116 +1743,37 @@ class _ConfigTabState extends State<_ConfigTab> {
       // Only the owner and admins decide who can find the role
       if (canChange)
         (
-          key: _ConfigPage.privacy,
-          label: 'Privacy',
+          key: RoleConfigPage.privacy,
           hint: role.inviteOnly ? 'Invite only: hidden from the Roles screen' : 'Public: anyone can find it and ask to join',
           icon: FontAwesomeIcons.lock.data,
           danger: false,
         ),
       (
-        key: _ConfigPage.reset,
-        label: 'Reset Role',
+        key: RoleConfigPage.reset,
         hint: pending != null ? 'Reset waiting for ${widget.approver}' : 'Save the leaderboard and start fresh',
         icon: FontAwesomeIcons.rotate.data,
         danger: false,
       ),
       if (isAdmin)
-        (
-          key: _ConfigPage.delete,
-          label: 'Delete Role',
-          hint: 'Permanently delete this role and its data',
-          icon: FontAwesomeIcons.trash.data,
-          danger: true,
-        ),
+        (key: RoleConfigPage.delete, hint: 'Permanently delete this role and its data', icon: FontAwesomeIcons.trash.data, danger: true),
     ];
-    final open = sections.where((x) => x.key == _open).firstOrNull;
-
-    // The list and each page slide between each other: pages come in from the right, the list from the left
-    return AnimatedSwitcher(
-      duration: motionDuration(context, const Duration(milliseconds: 260)),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-      transitionBuilder: (child, a) {
-        final fromLeft = child.key == const ValueKey('config-list');
-        return FadeTransition(
-          opacity: a,
-          child: SlideTransition(
-            position: Tween(begin: Offset(fromLeft ? -.12 : .12, 0), end: Offset.zero).animate(a),
-            child: child,
+    // Privacy and Delete Role are only for people who can use them, so a link to one falls back to the list
+    final open = sections.where((x) => x.key == widget.open).firstOrNull;
+    if (open != null) return _page(context, open.key, canChange, on, pending, me);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        for (final sec in sections)
+          MenuButton(
+            label: sec.key.label,
+            hint: sec.hint,
+            icon: sec.icon,
+            danger: sec.danger,
+            leading: sec.key == RoleConfigPage.icon ? RoleIconBadge.of(role) : null,
+            onPressed: () => widget.onOpen(sec.key),
           ),
-        );
-      },
-      child: open == null
-          ? Column(
-              key: const ValueKey('config-list'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final sec in sections)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Pressable(
-                      scale: .98,
-                      onPressed: () => setState(() => _open = sec.key),
-                      child: AppCard(
-                        shadow: false,
-                        borderColor: sec.danger ? const Color(0xFFFECACA) : null,
-                        child: Row(
-                          children: [
-                            if (sec.key == _ConfigPage.icon)
-                              RoleIconBadge.of(role)
-                            else
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: sec.danger ? Palette.red500.withValues(alpha: .12) : Palette.resolve(context, Palette.blue50),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  sec.icon,
-                                  size: 16,
-                                  color: sec.danger ? Palette.red500 : Palette.resolve(context, Palette.navActive),
-                                ),
-                              ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    sec.label,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: sec.danger ? Palette.red500 : Palette.label(context),
-                                    ),
-                                  ),
-                                  Muted(sec.hint, size: 13, maxLines: 1),
-                                ],
-                              ),
-                            ),
-                            Icon(CupertinoIcons.chevron_right, size: 16, color: Palette.tertiary(context)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            )
-          : Column(
-              key: ValueKey(open.key),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                BackPill(label: 'Config', onPressed: () => setState(() => _open = null)),
-                const SizedBox(height: 12),
-                Text(
-                  open.label,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: open.danger ? Palette.red500 : Palette.label(context)),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(width: double.infinity, child: _page(context, open.key, canChange, on, pending, me)),
-              ],
-            ),
+      ],
     );
   }
 
@@ -1867,10 +1833,10 @@ class _ConfigTabState extends State<_ConfigTab> {
     );
   }
 
-  Widget _page(BuildContext context, _ConfigPage page, bool canChange, bool on, StemRequest? pending, String? me) => switch (page) {
-    _ConfigPage.icon => RoleIconPicker(role: widget.role),
+  Widget _page(BuildContext context, RoleConfigPage page, bool canChange, bool on, StemRequest? pending, String? me) => switch (page) {
+    RoleConfigPage.icon => RoleIconPicker(role: widget.role),
     // The role's name and whether its members see the global leaderboard, on one page
-    _ConfigPage.general => Column(
+    RoleConfigPage.general => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Section(
@@ -1897,7 +1863,7 @@ class _ConfigTabState extends State<_ConfigTab> {
         ),
       ],
     ),
-    _ConfigPage.messages => Column(
+    RoleConfigPage.messages => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final f in MessagingFeature.values) ...[
@@ -1929,7 +1895,7 @@ class _ConfigTabState extends State<_ConfigTab> {
         ],
       ],
     ),
-    _ConfigPage.privacy => Column(
+    RoleConfigPage.privacy => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppCard(
@@ -1938,7 +1904,7 @@ class _ConfigTabState extends State<_ConfigTab> {
             label: 'Invite only',
             hint:
                 "When on, ${widget.role.name} is hidden from the Roles screen for anyone who isn't in it, and nobody can ask to join. "
-                'People join only when an instructor or admin invites them from the Members tab.',
+                'People join only when an instructor or admin invites them from the Members page.',
             value: widget.role.inviteOnly,
             onChanged: (v) async {
               try {
@@ -1953,16 +1919,16 @@ class _ConfigTabState extends State<_ConfigTab> {
           const SizedBox(height: 12),
           PendingNotice(
             '${widget.role.pendingRequests.length} join request${widget.role.pendingRequests.length == 1 ? ' is' : 's are'} still waiting from before. '
-            'You can still accept or decline ${widget.role.pendingRequests.length == 1 ? 'it' : 'them'} in the Members tab.',
+            'You can still accept or decline ${widget.role.pendingRequests.length == 1 ? 'it' : 'them'} in the Members page.',
           ),
         ],
       ],
     ),
-    _ConfigPage.reset => _Section(
+    RoleConfigPage.reset => _Section(
       title: 'Reset role',
       children: [
         Muted(
-          "Saves every member's points and tasks completed under a name you choose (shown with the date on the Saved Data tab), "
+          "Saves every member's points and tasks completed under a name you choose (shown with the date in the role's Settings, under Saved Data), "
           "then clears this role's tasks, submissions and prizes and sets everyone back to 0."
           '${canChange ? '' : ' ${_cap(widget.approver)} has to approve it first.'}',
         ),
@@ -1985,7 +1951,7 @@ class _ConfigTabState extends State<_ConfigTab> {
           ),
       ],
     ),
-    _ConfigPage.delete => _Section(
+    RoleConfigPage.delete => _Section(
       title: 'Danger Zone',
       danger: true,
       children: [

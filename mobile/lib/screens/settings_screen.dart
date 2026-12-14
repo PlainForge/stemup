@@ -19,6 +19,7 @@ import '../theme/palette.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/menu_button.dart';
 import '../widgets/page_scaffold.dart';
 import 'package:go_router/go_router.dart';
 import 'auth_screens.dart' show privacyPolicyUrl;
@@ -206,7 +207,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: CopyIdChip(me.uid, copiedMessage: 'User ID copied'),
             ),
           ),
-          for (final t in _SettingsTab.values) _SectionButton(t, onPressed: () => context.push('/settings/${t.name}')),
+          for (final t in _SettingsTab.values)
+            MenuButton(label: t.label, hint: t.hint, icon: t.icon, onPressed: () => context.push('/settings/${t.name}')),
         ],
 
         // ── Profile ──
@@ -938,59 +940,6 @@ class _NotificationsCard extends StatelessWidget {
 
 /// A section on the Settings page: card-style row (like a role on the Roles
 /// page) with an icon, title, hint and a chevron that opens the section.
-class _SectionButton extends StatelessWidget {
-  const _SectionButton(this.tab, {required this.onPressed});
-
-  final _SettingsTab tab;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Pressable(
-    scale: .98,
-    onPressed: onPressed,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Palette.card(context),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Palette.separator(context)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: Palette.resolve(context, Palette.blue50), borderRadius: BorderRadius.circular(12)),
-            child: Icon(tab.icon, size: 16, color: Palette.resolve(context, Palette.navActive)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tab.label,
-                  style: TextStyle(fontWeight: FontWeight.w600, color: Palette.label(context)),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  tab.hint,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, color: Palette.secondary(context)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Icon(CupertinoIcons.chevron_right, size: 16, color: Palette.tertiary(context)),
-        ],
-      ),
-    ),
-  );
-}
-
 /// An inset row with a title, a gray hint under it, and a switch.
 String _themeLabel(ThemePref t) => switch (t) {
   ThemePref.system => 'Device Theme',

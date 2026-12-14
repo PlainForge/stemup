@@ -22,7 +22,7 @@ interface ArchiveBatch {
 }
 
 /**
- * Admin page's Inactive Users tab (formerly the Alumni and Old Users pages):
+ * The Admin page's Inactive Users (formerly the Alumni and Old Users pages):
  * users taken off the global leaderboard, and users archived by a semester
  * reset, each with Restore; plus the archived semester rosters.
  */
@@ -115,7 +115,7 @@ export default function InactiveUsers() {
 
     return (
         <div className="flex flex-col gap-6">
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 2xl:grid-cols-3">
                 <p className="col-span-full text-sm text-gray-500">
                     Users who aren't on the global leaderboard: removed one at a time, or archived by a semester reset. Restore puts them back on it.
                 </p>
@@ -152,7 +152,7 @@ export default function InactiveUsers() {
                 ))}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
                 <h2 className="col-span-full text-sm font-semibold uppercase tracking-widest text-gray-400">Archived semesters</h2>
                 {batches.length === 0 ? (
                     <p className="col-span-full text-gray-400 text-sm">No archives yet. Archives are created from the Semester Reset tool in Settings.</p>

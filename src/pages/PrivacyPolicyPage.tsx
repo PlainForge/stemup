@@ -1,14 +1,27 @@
-// /privacy — also linked from the iOS app (mobile/lib/screens/auth_screens.dart).
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import BackButton from "../components/BackButton";
+
+// /privacy — linked from the sign-in pages and Settings, and from the iOS app (mobile/lib/screens/auth_screens.dart).
 // Keep it in step with what the apps and Cloud Functions actually do.
 export default function PrivacyPolicyPage() {
+    const navigate = useNavigate();
+    // Opened from a link further down another page: start at the top
+    useEffect(() => { window.scrollTo(0, 0); }, []);
+    // The home screen app has no browser back button. Opened directly, go to the app instead.
+    const hasHistory = (window.history.state?.idx ?? 0) > 0;
+    const goBack = () => (hasHistory ? navigate(-1) : navigate("/"));
     const p = "text-sm text-gray-600 leading-relaxed";
     const list = "list-disc list-inside text-sm text-gray-600 leading-relaxed flex flex-col gap-1";
     return (
-        <div className="min-h-screen bg-gray-50 px-4 py-10">
+        <div className="min-h-screen bg-gray-50 px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)]">
+            <div className="max-w-2xl mx-auto mb-4 flex">
+                <BackButton label={hasHistory ? "Back" : "StemUp"} onClick={goBack} />
+            </div>
             <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm border border-gray-100 p-8 flex flex-col gap-6">
                 <div>
                     <h1 className="text-2xl font-bold">Privacy Policy</h1>
-                    <p className="text-sm text-gray-400 mt-1">Last updated: November 27, 2026</p>
+                    <p className="text-sm text-gray-400 mt-1">Last updated: December 9, 2026</p>
                 </div>
 
                 <p className={p}>

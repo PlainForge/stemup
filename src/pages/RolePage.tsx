@@ -1,11 +1,11 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { db } from "../lib/firebase";
 import { collection, doc, onSnapshot, query, updateDoc, where } from "firebase/firestore";
 import { type Task, type UserData, type SubmittedTask, type SavedData } from "../myDataTypes";
 import { useRole } from "../lib/useRole";
 import { canManageRole, isRoleStaff, roleService } from "../lib/roleService";
 import { AnimatePresence, motion } from "motion/react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Loading from "./Loading";
 import { MainContext } from "../context/MainContext";
 import Button from "../components/Button";
@@ -14,13 +14,13 @@ import ProfileImg from "../components/ProfileImg";
 import MedalIcon from "../components/MedalIcon";
 import { useSlidingIndicator } from "../lib/useSlidingIndicator";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowUpWideShort, faBell, faBellSlash, faCalendar, faCalendarDays, faCheck, faChevronRight, faCopy, faHomeAlt, faIdCard, faMagnifyingGlass, faStar, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowUpWideShort, faBell, faBellSlash, faBoxArchive, faCalendar, faCalendarDays, faCheck, faChevronRight, faCopy, faHomeAlt, faIdCard, faMagnifyingGlass, faStar, faXmark } from "@fortawesome/free-solid-svg-icons";
 import BackButton from "../components/BackButton";
 import { splitLeaderboard } from "../lib/leaderboard";
 import Dropdown from "../components/Dropdown";
 import RoleIcon from "../components/RoleIcon";
 import MemberTaskCard from "../components/MemberTaskCard";
-import ChatPanel from "../components/ChatPanel";
+import RoleChat, { ChatButton } from "../components/RoleChat";
 import { chatSeenAt, listenLatestMessage, markChatSeen, roleChatPath } from "../lib/messages";
 import { TASK_STAGES, taskStage, type TaskStage } from "../lib/taskStatus";
 
@@ -38,7 +38,9 @@ export default function RolePage() {
     const [userTasks, setUserTasks] = useState<Task[]>([]);
     // The open tab lives in the URL (?view=), so coming back from a member's page lands on the same tab
     const [searchParams, setSearchParams] = useSearchParams();
-    const pageState = searchParams.get("view") ?? "leaderboard";
+    const view = searchParams.get("view") ?? "leaderboard";
+    // The chat used to be a tab: old ?view=chat links open it over the leaderboard
+    const pageState = view === "chat" ? "leaderboard" : view;
     const setPageState = (view: string) => setSearchParams(p => {
         const next = new URLSearchParams(p);
         next.set("view", view);
@@ -62,7 +64,7 @@ export default function RolePage() {
     const [taskStatusFilter, setTaskStatusFilter] = useState<"all" | TaskStage>("all");
     const [seenTaskIds, setSeenTaskIds] = useState<Set<string>>(new Set());
     const [savedData, setSavedData] = useState<SavedData[]>([]);
-    // The group chat's newest message, and when this person last looked (for the dot on its tab)
+    // The group chat's newest message, and when this person last looked (for the dot on its button)
     const [latestChat, setLatestChat] = useState<{ at: number; by: string } | null>(null);
     const [chatSeen, setChatSeen] = useState(0);
 
@@ -181,6 +183,31 @@ export default function RolePage() {
 
     // Group chat (when its owner or an admin has turned it on): watch for new messages
     const chatOn = role?.chatEnabled === true;
+    // It opens over the page (?chat=1), as its own step in the history: the phone's Back closes it
+    const location = useLocation();
+    const chatOpen = chatOn && (searchParams.has("chat") || view === "chat");
+    const canCloseChat = useRef(false);
+    useEffect(() => { canCloseChat.current = chatOpen; }, [chatOpen]);
+    const openChat = () => setSearchParams(p => {
+        const next = new URLSearchParams(p);
+        next.set("chat", "1");
+        return next;
+    }, { state: { openedChat: true } });
+    const closeChat = () => {
+        // Once per opening, so a double tap can't go back twice and leave the role
+        if (!canCloseChat.current) return;
+        canCloseChat.current = false;
+        if ((location.state as { openedChat?: boolean } | null)?.openedChat) {
+            navigate(-1);
+            return;
+        }
+        setSearchParams(p => {
+            const next = new URLSearchParams(p);
+            next.delete("chat");
+            if (next.get("view") === "chat") next.delete("view");
+            return next;
+        }, { replace: true });
+    };
     useEffect(() => {
         if (!chatOn || !roleId || !user) {
             setLatestChat(null);
@@ -191,11 +218,11 @@ export default function RolePage() {
     }, [chatOn, roleId, user]);
     // Reading the chat marks it seen
     useEffect(() => {
-        if (pageState !== "chat" || !latestChat || !user || !roleId) return;
+        if (!chatOpen || !latestChat || !user || !roleId) return;
         markChatSeen(user.uid, roleId, latestChat.at);
         setChatSeen(s => Math.max(s, latestChat.at));
-    }, [pageState, latestChat, user, roleId]);
-    const chatUnread = chatOn && !!latestChat && latestChat.by !== user?.uid && latestChat.at > chatSeen && pageState !== "chat";
+    }, [chatOpen, latestChat, user, roleId]);
+    const chatUnread = chatOn && !!latestChat && latestChat.by !== user?.uid && latestChat.at > chatSeen && !chatOpen;
 
     useEffect(() => {
         if (!loading && liveRole !== undefined && !isMember) {
@@ -312,7 +339,7 @@ export default function RolePage() {
                         <h1 className="text-2xl font-bold truncate">{role.name}</h1>
                     </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                     {membersWithData.map((m) => {
                         if (m.id === user.uid && !isStaff) {
                             return Object.values(m.roles || {}).map((x) => {
@@ -329,6 +356,7 @@ export default function RolePage() {
                         }
                         return null;
                     })}
+                    {chatOn && <ChatButton unread={chatUnread} onClick={openChat} />}
                     {/* Admins manage the role from the Admin tab, its instructors from the Instructor tab */}
                     {isAdmin ? (
                         <Button size="xsm" color="blue" onClick={() => navigate(`/admin/roles/${role.id}`)}>Manage</Button>
@@ -382,13 +410,11 @@ export default function RolePage() {
                 {[
                     { key: "leaderboard", label: "Leaderboard" },
                     { key: "rewards", label: "Rewards" },
-                    { key: "saved", label: "Saved Data" },
                     ...(!isStaff ? [{ key: "tasks", label: "Tasks" }] : []),
-                    ...(chatOn ? [{ key: "chat", label: "Chat" }] : []),
                     { key: "settings", label: "Settings" },
                 ].map((tab) => {
-                    // The Notifications page sits inside Settings
-                    const active = pageState === tab.key || (tab.key === "settings" && pageState === "notifications");
+                    // The Notifications and Saved Data pages sit inside Settings
+                    const active = pageState === tab.key || (tab.key === "settings" && (pageState === "notifications" || pageState === "saved"));
                     return (
                     <div key={tab.key} data-active={active ? "true" : "false"} className="relative shrink-0">
                         <button
@@ -406,9 +432,6 @@ export default function RolePage() {
                                     : taskCount > 0
                                     ? <span className="ml-1.5 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full">{taskCount}</span>
                                     : null
-                            )}
-                            {tab.key === "chat" && chatUnread && (
-                                <span className="ml-1.5 inline-block size-2 rounded-full bg-red-500 align-middle" aria-label="New messages" />
                             )}
                             {tab.key === "settings" && !roleNotificationsOn && (
                                 <FontAwesomeIcon icon={faBellSlash} className="ml-1.5 text-gray-400" aria-label="Notifications off" />
@@ -462,44 +485,6 @@ export default function RolePage() {
                         );
                     })}
                     </div>
-                </motion.div>
-            )}
-
-            {/* Saved Data */}
-            {pageState === "saved" && (
-                <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3 items-start"
-                >
-                    {savedData.length === 0 ? (
-                        <p className="md:col-span-full text-gray-400 text-sm text-center py-8">Nothing saved yet. Each time this role is reset, its leaderboard is saved here.</p>
-                    ) : savedData.map(save => (
-                        <div key={save.id} className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
-                            <div>
-                                <h3 className="font-semibold">{save.name || save.month || "Saved Data"}</h3>
-                                <p className="text-xs text-gray-400">
-                                    Reset {save.createdAt?.toDate().toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
-                                </p>
-                            </div>
-                            {(save.entries ?? []).length === 0 ? (
-                                <p className="text-sm text-gray-400">No entries.</p>
-                            ) : save.entries.map(entry => (
-                                <div key={entry.uid} className="flex items-center justify-between px-2 py-1.5">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <span className="w-6 text-center text-sm font-bold text-gray-400">
-                                            {entry.rank <= 3 ? <MedalIcon rank={entry.rank - 1} /> : entry.rank}
-                                        </span>
-                                        <span className="font-medium text-sm truncate">{entry.name}</span>
-                                    </div>
-                                    <div className="flex gap-3 text-sm text-gray-600 shrink-0">
-                                        <span><strong className="text-black">{entry.points}</strong> pts</span>
-                                        <span><strong className="text-black">{entry.taskCompleted}</strong> tasks</span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    ))}
                 </motion.div>
             )}
 
@@ -630,23 +615,10 @@ export default function RolePage() {
             )}
 
             {/* Group chat, for everyone in the role (turned on by its owner or an admin) */}
-            {pageState === "chat" && chatOn && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-2">
-                    <ChatPanel
-                        path={roleChatPath(role.id)}
-                        canPost
-                        canModerate={canManage}
-                        className="h-[calc(100dvh-24rem)]"
-                        fillScreen
-                        placeholder={`Message ${role.name}...`}
-                        emptyText={`No messages yet. Everyone in ${role.name} can read and write here.`}
-                    />
-                    <p className="text-xs text-gray-400 text-center">Everyone in {role.name} can see these messages. New ones show up as notifications in the iOS app.</p>
-                </motion.div>
-            )}
+            <RoleChat role={role} open={chatOpen} canModerate={canManage} onClose={closeChat} />
 
             {/* Settings for this role: its Notifications page, whether it's their default role, and
-                whether it shows on Home. Settings and its Notifications page slide between each other. */}
+                whether it shows on Home, and its Saved Data page. Settings and its pages slide between each other. */}
             <AnimatePresence mode="wait" initial={false}>
             {pageState === "settings" && (
                 <motion.div
@@ -739,6 +711,23 @@ export default function RolePage() {
                             <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform duration-200 ${showOnProfile ? "translate-x-6" : "translate-x-1"}`} />
                         </button>
                     </div>
+
+                    <button
+                        type="button"
+                        onClick={() => setPageState("saved")}
+                        className="group bg-white border border-gray-100 hover:border-gray-300 rounded-2xl p-4 flex items-center gap-3 text-left transition-colors hover:cursor-pointer"
+                    >
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                            <FontAwesomeIcon icon={faBoxArchive} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block font-semibold">Saved Data</span>
+                            <span className="block text-sm text-gray-500">
+                                {savedData.length === 0 ? "Leaderboards from past resets" : `${savedData.length} saved leaderboard${savedData.length === 1 ? "" : "s"} from past resets`}
+                            </span>
+                        </span>
+                        <FontAwesomeIcon icon={faChevronRight} className="text-gray-300 transition-transform group-hover:translate-x-0.5" />
+                    </button>
                 </motion.div>
             )}
 
@@ -786,6 +775,51 @@ export default function RolePage() {
                         >
                             Choose how you're notified in Settings
                         </button>
+                    </div>
+                </motion.div>
+            )}
+
+            {/* Saved Data: the leaderboard from each time the role was reset (opened from Settings) */}
+            {pageState === "saved" && (
+                <motion.div
+                    key="saved"
+                    initial={{ opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 24 }}
+                    transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+                    className="flex flex-col gap-4"
+                >
+                    <BackButton label="Settings" onClick={() => setPageState("settings")} />
+                    <h2 className="text-xl font-bold">Saved Data</h2>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3 items-start">
+                        {savedData.length === 0 ? (
+                            <p className="md:col-span-full text-gray-400 text-sm text-center py-8">Nothing saved yet. Each time this role is reset, its leaderboard is saved here.</p>
+                        ) : savedData.map(save => (
+                            <div key={save.id} className="bg-white border border-gray-100 rounded-2xl p-5 flex flex-col gap-3">
+                                <div>
+                                    <h3 className="font-semibold">{save.name || save.month || "Saved Data"}</h3>
+                                    <p className="text-xs text-gray-400">
+                                        Reset {save.createdAt?.toDate().toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                                    </p>
+                                </div>
+                                {(save.entries ?? []).length === 0 ? (
+                                    <p className="text-sm text-gray-400">No entries.</p>
+                                ) : save.entries.map(entry => (
+                                    <div key={entry.uid} className="flex items-center justify-between px-2 py-1.5">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <span className="w-6 text-center text-sm font-bold text-gray-400">
+                                                {entry.rank <= 3 ? <MedalIcon rank={entry.rank - 1} /> : entry.rank}
+                                            </span>
+                                            <span className="font-medium text-sm truncate">{entry.name}</span>
+                                        </div>
+                                        <div className="flex gap-3 text-sm text-gray-600 shrink-0">
+                                            <span><strong className="text-black">{entry.points}</strong> pts</span>
+                                            <span><strong className="text-black">{entry.taskCompleted}</strong> tasks</span>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ))}
                     </div>
                 </motion.div>
             )}

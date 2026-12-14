@@ -24,6 +24,32 @@ import 'widgets/page_scaffold.dart';
 
 Page<void> _page(Widget child, GoRouterState state) => AppPage<void>(key: state.pageKey, child: child);
 
+/// Managing one role, under Admin or Instructor: its menu, each of the menu's
+/// pages, and the Config page's own pages.
+GoRoute _manageRoute({required bool instructor}) {
+  Page<void> screen(GoRouterState s) => _page(
+    AdminRoleScreen(
+      roleId: s.pathParameters['id']!,
+      instructorMode: instructor,
+      page: s.pathParameters['page'],
+      section: s.pathParameters['section'],
+    ),
+    s,
+  );
+  return GoRoute(
+    path: 'roles/:id',
+    pageBuilder: (_, s) => screen(s),
+    routes: [
+      _memberRoute,
+      GoRoute(
+        path: ':page',
+        pageBuilder: (_, s) => screen(s),
+        routes: [GoRoute(path: ':section', pageBuilder: (_, s) => screen(s))],
+      ),
+    ],
+  );
+}
+
 /// Anyone's page, under whichever tab it was opened from (admins see their admin user page).
 final _userRoute = GoRoute(
   path: 'users/:uid',
@@ -54,7 +80,10 @@ GoRouter buildRouter(AppState app) => GoRouter(
       return role.isEmpty ? '/' : '/roles/$role';
     }
     // Alumni and Old Users became the Admin tab's Inactive Users
-    if (loc.startsWith('/alumni') || loc.startsWith('/old-users')) return '/admin';
+    if (loc.startsWith('/alumni') || loc.startsWith('/old-users')) return '/admin/inactive';
+    // Links shared with the web app name a managing page as ?tab=; here each one has its own path
+    final tab = state.uri.queryParameters['tab'] ?? '';
+    if (RegExp(r'^\w+$').hasMatch(tab) && RegExp(r'^/(admin|instructor)(/roles/[^/]+)?$').hasMatch(loc)) return '$loc/$tab';
     if (!app.isAdmin && app.admins.isNotEmpty && _adminPrefixes.any(loc.startsWith)) return '/';
     // The Instructor tab is for Instructors; admins get the same views on the Admin tab
     if (loc.startsWith('/instructor') && app.admins.isNotEmpty) {
@@ -108,11 +137,7 @@ GoRouter buildRouter(AppState app) => GoRouter(
               path: '/admin',
               pageBuilder: (_, s) => _page(const AdminScreen(), s),
               routes: [
-                GoRoute(
-                  path: 'roles/:id',
-                  pageBuilder: (_, s) => _page(AdminRoleScreen(roleId: s.pathParameters['id']!), s),
-                  routes: [_memberRoute],
-                ),
+                _manageRoute(instructor: false),
                 GoRoute(
                   path: 'users/:uid',
                   pageBuilder: (_, s) => _page(AdminUserScreen(uid: s.pathParameters['uid']!), s),
@@ -120,6 +145,11 @@ GoRouter buildRouter(AppState app) => GoRouter(
                 GoRoute(
                   path: 'inactive/:id',
                   pageBuilder: (_, s) => _page(AlumniBatchScreen(batchId: s.pathParameters['id']!), s),
+                ),
+                // Requests, Users, Instructors, ... (after the longer paths above)
+                GoRoute(
+                  path: ':page',
+                  pageBuilder: (_, s) => _page(AdminScreen(page: s.pathParameters['page']), s),
                 ),
               ],
             ),
@@ -148,10 +178,10 @@ GoRouter buildRouter(AppState app) => GoRouter(
               pageBuilder: (_, s) => _page(const InstructorScreen(), s),
               routes: [
                 _userRoute,
+                _manageRoute(instructor: true),
                 GoRoute(
-                  path: 'roles/:id',
-                  pageBuilder: (_, s) => _page(AdminRoleScreen(roleId: s.pathParameters['id']!, instructorMode: true), s),
-                  routes: [_memberRoute],
+                  path: ':page',
+                  pageBuilder: (_, s) => _page(InstructorScreen(page: s.pathParameters['page']), s),
                 ),
               ],
             ),

@@ -39,7 +39,7 @@ class _AlumniBatchScreenState extends State<AlumniBatchScreen> {
     setState(() => _deleting = true);
     try {
       await Db.deleteAlumniBatch(widget.batchId);
-      router.go('/admin');
+      router.go('/admin/inactive');
     } finally {
       if (mounted) setState(() => _deleting = false);
     }
@@ -62,7 +62,7 @@ class _AlumniBatchScreenState extends State<AlumniBatchScreen> {
                   label: 'Back to Admin',
                   style: AppButtonStyle.gray,
                   size: AppButtonSize.sm,
-                  onPressed: () => context.go('/admin'),
+                  onPressed: () => context.go('/admin/inactive'),
                 ),
               ),
             ],
@@ -72,8 +72,8 @@ class _AlumniBatchScreenState extends State<AlumniBatchScreen> {
         final subtitle = '$created${batch.roleNames.isNotEmpty ? ' · Archived from: ${batch.roleNames.join(', ')}' : ''}';
 
         return PageScaffold(
-          backLabel: 'Admin',
-          backPath: '/admin',
+          backLabel: 'Inactive Users',
+          backPath: '/admin/inactive',
           title: batch.name,
           subtitle: subtitle.isEmpty ? null : subtitle,
           spacing: 8,

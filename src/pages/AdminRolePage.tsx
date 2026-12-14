@@ -6,6 +6,7 @@ import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 import { MainContext } from "../context/MainContext";
 import { useRole } from "../lib/useRole";
 import { canManageRole } from "../lib/roleService";
+import { ROLE_ADMIN_PAGES, useMenuPage } from "../lib/useMenuPage";
 import RoleAdminPage from "../components/RoleAdmin";
 import Loading from "./Loading";
 import BackButton from "../components/BackButton";
@@ -29,7 +30,10 @@ export default function AdminRolePage({ mode = "admin" }: { mode?: "admin" | "in
     const allowed = mode === "admin" ? isAdmin : isInstructor && !isAdmin;
     const { role, membersWithData, requested } = useRole(roleId, allowed);
 
-    const home = mode === "admin" ? "/admin?tab=roles" : "/instructor";
+    // With one of the role's pages open, smaller screens show that page's own back button and title
+    const { page } = useMenuPage(ROLE_ADMIN_PAGES);
+
+    const home = mode === "admin" ? "/admin?tab=roles" : "/instructor?tab=roles";
     const homeLabel = mode === "admin" ? "Admin" : "Instructor";
 
     useEffect(() => {
@@ -61,10 +65,10 @@ export default function AdminRolePage({ mode = "admin" }: { mode?: "admin" | "in
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
         >
-            <div className="pt-1">
+            <div className={`pt-1 ${page ? "hidden lg:block" : ""}`}>
                 <BackButton label={homeLabel} onClick={() => navigate(home)} />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className={`flex-wrap items-center justify-between gap-2 ${page ? "hidden lg:flex" : "flex"}`}>
                 <div className="min-w-0">
                     <p className="text-xs text-gray-400 uppercase tracking-widest">Manage Role</p>
                     <h1 className="text-2xl font-bold truncate">{role.name}</h1>

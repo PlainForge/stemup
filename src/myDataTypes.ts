@@ -170,7 +170,7 @@ export type StemRequest = {
   status?: "approved" | "declined";
 };
 
-/** A role's leaderboard saved when it was reset (shown on the Saved Data tab) */
+/** A role's leaderboard saved when it was reset (shown in the role's Settings, under Saved Data) */
 export type SavedDataEntry = { uid: string; name: string; photoURL: string; points: number; taskCompleted: number; rank: number };
 export type SavedData = {
   id: string;

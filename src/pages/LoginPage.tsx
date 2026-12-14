@@ -4,6 +4,7 @@ import LoginCard from "../components/LoginCard.tsx";
 import { firebaseAuthService, oauthErrorMessage } from "../lib/firebaseService.ts";
 import { useNavigate } from "react-router-dom";
 import { MainContext } from "../context/MainContext.ts";
+import PrivacyLink from "../components/PrivacyLink";
 
 
 export default function LoginPage() {
@@ -68,7 +69,7 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="w-screen h-screen flex">
+        <div className="w-full min-h-dvh flex">
             {/* Left branding panel */}
             <div className="hidden md:flex w-1/2 bg-linear-to-br from-blue-600 to-indigo-700 flex-col items-center justify-center p-12 text-white">
                 <h1 className="text-5xl font-bold mb-3">StemUp</h1>
@@ -117,6 +118,7 @@ export default function LoginPage() {
                         handleAppleLogin={handleAppleLogin}
                         loginWithEmail={loginWithEmail}
                     />
+                    <PrivacyLink className="mt-4" />
                 </div>
             </div>
         </div>

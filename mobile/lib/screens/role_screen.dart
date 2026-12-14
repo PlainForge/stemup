@@ -23,9 +23,9 @@ import '../widgets/role_icons.dart';
 import '../widgets/sliding_tabs.dart';
 import 'task_widgets.dart';
 
-enum _Tab { leaderboard, rewards, saved, tasks, settings }
+enum _Tab { leaderboard, rewards, tasks, settings }
 
-enum _SettingsPage { main, notifications }
+enum _SettingsPage { main, notifications, saved }
 
 class RoleScreen extends StatefulWidget {
   const RoleScreen({super.key, required this.roleId});
@@ -151,7 +151,6 @@ class _RoleScreenState extends State<RoleScreen> {
     final tabs = <SlidingTab<_Tab>>[
       const SlidingTab(_Tab.leaderboard, 'Leaderboard'),
       const SlidingTab(_Tab.rewards, 'Rewards'),
-      const SlidingTab(_Tab.saved, 'Saved Data'),
       if (!isStaff) SlidingTab(_Tab.tasks, 'Tasks', newBadge: hasNew, count: openTasks.length, countColor: Palette.green500),
       SlidingTab(_Tab.settings, notificationsOn ? 'Settings' : 'Settings (muted)'),
     ];
@@ -259,7 +258,6 @@ class _RoleScreenState extends State<RoleScreen> {
   Widget _tabBody(BuildContext context, AppState app, Role role, List<UserData> ranked, _Tab tab) => switch (tab) {
     _Tab.leaderboard => Leaderboard(ranked: ranked, meUid: app.user!.uid, roleId: _id, emptyText: 'No members yet.'),
     _Tab.rewards => _rewardsTab(context, role, ranked),
-    _Tab.saved => _savedTab(context),
     _Tab.tasks => MemberTasks(
       tasks: _myTasks,
       loading: _tasksLoading,
@@ -288,13 +286,14 @@ class _RoleScreenState extends State<RoleScreen> {
         child: switch (_settingsPage) {
           _SettingsPage.main => _settingsTab(context, app, role),
           _SettingsPage.notifications => _notificationsTab(context, app, role),
+          _SettingsPage.saved => _savedPage(context),
         },
       ),
     ),
   };
 
-  /// This role's settings for the signed-in person: its Notifications page, and
-  /// whether its rewards and top 3 show on Home.
+  /// This role's settings for the signed-in person: its Notifications page, whether
+  /// its rewards and top 3 show on Home, and its Saved Data page.
   Widget _settingsTab(BuildContext context, AppState app, Role role) {
     final me = app.userData!;
     final notificationsOn = me.notifications.roleIsOn(_id);
@@ -427,6 +426,38 @@ class _RoleScreenState extends State<RoleScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        Pressable(
+          scale: .98,
+          onPressed: () => setState(() => _settingsPage = _SettingsPage.saved),
+          child: AppCard(
+            shadow: false,
+            child: Row(
+              children: [
+                badge(CupertinoIcons.archivebox_fill, true),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Saved Data',
+                        style: TextStyle(fontWeight: FontWeight.w600, color: Palette.label(context)),
+                      ),
+                      Muted(
+                        _snapshots.isEmpty
+                            ? 'Leaderboards from past resets'
+                            : '${_snapshots.length} saved leaderboard${_snapshots.length == 1 ? '' : 's'} from past resets',
+                        size: 13,
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(CupertinoIcons.chevron_right, size: 16, color: Palette.tertiary(context)),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -516,11 +547,19 @@ class _RoleScreenState extends State<RoleScreen> {
     );
   }
 
-  /// Leaderboards saved each time the role was reset.
-  Widget _savedTab(BuildContext context) {
-    if (_snapshots.isEmpty) return const EmptyState('Nothing saved yet. Each time this role is reset, its leaderboard is saved here.');
+  /// Leaderboards saved each time the role was reset (opened from Settings).
+  Widget _savedPage(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: BackPill(label: 'Settings', onPressed: () => setState(() => _settingsPage = _SettingsPage.main)),
+        ),
+        const SizedBox(height: 12),
+        const Heading('Saved Data'),
+        const SizedBox(height: 12),
+        if (_snapshots.isEmpty) const EmptyState('Nothing saved yet. Each time this role is reset, its leaderboard is saved here.'),
         for (final snap in _snapshots)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),

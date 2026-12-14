@@ -369,7 +369,7 @@ export const roleService = {
     },
 
     /**
-     * Saves the role's leaderboard under [saveName] (the Saved Data tab), then
+     * Saves the role's leaderboard under [saveName] (Saved Data in the role's Settings), then
      * clears its tasks, submissions and prizes and zeroes every member's points
      * and task count for it. Global totals are untouched.
      */

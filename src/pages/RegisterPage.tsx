@@ -10,6 +10,7 @@ import Button from "../components/Button";
 import LinkButton from "../components/LinkButton";
 import ErrorMessage from "../components/ErrorMessage";
 import { BLOCKED_NAME_MESSAGE, isProfaneName } from "../lib/nameFilter";
+import PrivacyLink from "../components/PrivacyLink";
 
 export default function RegisterPage() {
     const [email, setEmail] = useState("");
@@ -65,7 +66,7 @@ export default function RegisterPage() {
     };
     
     return (
-        <div className="w-screen h-screen flex">
+        <div className="w-full min-h-dvh flex">
             {/* Left branding panel */}
             <div className="hidden md:flex w-1/2 bg-linear-to-br from-blue-600 to-indigo-700 flex-col items-center justify-center p-12 text-white">
                 <h1 className="text-5xl font-bold mb-3">StemUp</h1>
@@ -148,6 +149,7 @@ export default function RegisterPage() {
                             </div>
                         </motion.div>
                     }
+                    <PrivacyLink className="mt-4" />
                 </div>
             </div>
         </div>
