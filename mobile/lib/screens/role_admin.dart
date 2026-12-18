@@ -728,20 +728,47 @@ class _SubmissionCard extends StatelessWidget {
   );
 }
 
-class _ReviewButtons extends StatelessWidget {
+/// Approves a task and gives its member the points, with a toast if it didn't work.
+Future<void> _approveTask(BuildContext context, String taskId) async {
+  try {
+    await Db.approveTask(taskId);
+  } catch (_) {
+    if (context.mounted) showToast(context, "Couldn't approve the task. Please try again.", error: true);
+  }
+}
+
+class _ReviewButtons extends StatefulWidget {
   const _ReviewButtons({required this.s});
 
   final SubmittedTask s;
 
   @override
+  State<_ReviewButtons> createState() => _ReviewButtonsState();
+}
+
+class _ReviewButtonsState extends State<_ReviewButtons> {
+  bool _approving = false;
+
+  Future<void> _approve() async {
+    setState(() => _approving = true);
+    await _approveTask(context, widget.s.id);
+    if (mounted) setState(() => _approving = false);
+  }
+
+  @override
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: AppButton(label: 'Approve', style: AppButtonStyle.green, size: AppButtonSize.full, onPressed: () => Db.approveSubmission(s)),
+        child: AppButton(label: 'Approve', style: AppButtonStyle.green, size: AppButtonSize.full, loading: _approving, onPressed: _approve),
       ),
       const SizedBox(width: 8),
       Expanded(
-        child: AppButton(label: 'Decline', style: AppButtonStyle.red, size: AppButtonSize.full, onPressed: () => Db.declineSubmission(s)),
+        child: AppButton(
+          label: 'Decline',
+          style: AppButtonStyle.red,
+          size: AppButtonSize.full,
+          onPressed: _approving ? null : () => Db.declineSubmission(widget.s),
+        ),
       ),
     ],
   );
@@ -767,6 +794,24 @@ class _AdminTaskCardState extends State<_AdminTaskCard> {
   final _pts = TextEditingController();
   DateTime? _due;
   String? _reassignTo;
+  bool _approving = false;
+
+  // Anyone running the role can approve a task themselves, before it's handed in
+  Future<void> _approve() async {
+    final t = widget.task;
+    final ok = await confirmDialog(
+      context,
+      title: 'Approve this task?',
+      message:
+          '${t.assignedName} hasn\'t handed in "${t.title}" yet. Approving it marks it as completed and gives them its '
+          '${t.points} point${t.points == 1 ? '' : 's'}.',
+      confirmLabel: 'Approve',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _approving = true);
+    await _approveTask(context, t.id);
+    if (mounted) setState(() => _approving = false);
+  }
 
   @override
   void dispose() {
@@ -969,21 +1014,37 @@ class _AdminTaskCardState extends State<_AdminTaskCard> {
                 ]),
               ],
             ),
-            _CardMode.view => _row([
-              if (!t.complete && sub == null)
-                AppButton(label: 'Edit', style: AppButtonStyle.blue, size: AppButtonSize.full, onPressed: _startEdit),
-              if (!t.complete && sub == null)
-                AppButton(
-                  label: 'Reassign',
-                  style: AppButtonStyle.gray,
-                  size: AppButtonSize.full,
-                  onPressed: () => setState(() {
-                    _mode = _CardMode.reassign;
-                    _reassignTo = null;
-                  }),
-                ),
-              AppButton(label: 'Remove', style: AppButtonStyle.red, size: AppButtonSize.full, onPressed: _remove),
-            ]),
+            _CardMode.view => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                // Finished without being handed in: approve it for them
+                if (!t.complete && sub == null)
+                  AppButton(
+                    label: 'Approve',
+                    icon: CupertinoIcons.checkmark_alt,
+                    style: AppButtonStyle.green,
+                    size: AppButtonSize.full,
+                    loading: _approving,
+                    onPressed: _approve,
+                  ),
+                _row([
+                  if (!t.complete && sub == null)
+                    AppButton(label: 'Edit', style: AppButtonStyle.blue, size: AppButtonSize.full, onPressed: _startEdit),
+                  if (!t.complete && sub == null)
+                    AppButton(
+                      label: 'Reassign',
+                      style: AppButtonStyle.gray,
+                      size: AppButtonSize.full,
+                      onPressed: () => setState(() {
+                        _mode = _CardMode.reassign;
+                        _reassignTo = null;
+                      }),
+                    ),
+                  AppButton(label: 'Remove', style: AppButtonStyle.red, size: AppButtonSize.full, onPressed: _remove),
+                ]),
+              ],
+            ),
           },
         ),
       ],

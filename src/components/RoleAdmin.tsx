@@ -14,7 +14,7 @@ import Input from "./Input";
 import { Alert } from "./PhraseAlert";
 import ProfileImg from "./ProfileImg";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowRightArrowLeft, faArrowUpWideShort, faCalendar, faCalendarDays, faChevronRight, faComments, faLock, faPalette, faRotate, faTrash, faClock, faInbox, faMagnifyingGlass, faPen, faRotateLeft, faTrashCan, faTriangleExclamation, faUserPlus, faXmark, faCirclePlus, faListCheck, faUsers, faChalkboardUser, faGift, faSliders } from "@fortawesome/free-solid-svg-icons";
+import { faArrowDownAZ, faArrowDownWideShort, faArrowDownZA, faArrowRightArrowLeft, faArrowUpWideShort, faCalendar, faCalendarDays, faChevronRight, faComments, faLock, faPalette, faRotate, faTrash, faClock, faInbox, faMagnifyingGlass, faPen, faRotateLeft, faTrashCan, faTriangleExclamation, faUserPlus, faXmark, faCirclePlus, faListCheck, faUsers, faChalkboardUser, faGift, faSliders, faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 import PersonPicker from "./PersonPicker";
 import Dropdown from "./Dropdown";
 import DatePicker from "./DatePicker";
@@ -22,6 +22,7 @@ import RoleIcon from "./RoleIcon";
 import RoleIconPicker from "./RoleIconPicker";
 import { CardAction, Chip, ChipRow, TaskCard, TaskDescription, TaskHeader, type TaskTone } from "./TaskCardParts";
 import { dueInfo, shortDateTime } from "../lib/taskDates";
+import { approveTask } from "../lib/approveTask";
 import MedalIcon from "./MedalIcon";
 import ErrorMessage from "./ErrorMessage";
 import InstructorCard from "./InstructorCard";
@@ -138,6 +139,8 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
     const [taskMonthFilter, setTaskMonthFilter] = useState("all");
     const [taskSort, setTaskSort] = useState("date-desc");
     const [allSubmitted, setAllSubmitted] = useState<SubmittedTask[]>([]);
+    // The task being approved right now
+    const [approvingId, setApprovingId] = useState<string | null>(null);
     const [reassignTaskId, setReassignTaskId] = useState<string | null>(null);
     const [reassignTo, setReassignTo] = useState("");
     const [editTaskId, setEditTaskId] = useState<string | null>(null);
@@ -388,50 +391,27 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
         }
     }
 
-    // Accept a submitted task from a user
-    const acceptTask = async (submitted : SubmittedTask) => {
-        if (!submitted) return;
-        const addedPts = submitted.points || 0;
-        const thisUser = submitted.assignedTo;
-
-        try {
-            const oneYear = Timestamp.fromDate(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000));
-            await updateDoc(doc(db, "tasks", submitted.id), {
-                complete: true,
-                deleteAt: oneYear,
-            });
-            await updateDoc(doc(db, "tasksSubmitted", submitted.id), {
-                complete: true
-            });
-
-            const userRef = doc(db, "users", thisUser);
-            const userSnap = await getDoc(userRef);
-
-            if (!userSnap.exists()) return;
-
-            const userData = userSnap.data() as UserData;
-            const roles: UserRoleData[] = Array.isArray(userData.roles) ? userData.roles : [];
-
-            const updatedRoles = roles.map(r => {
-                if (r.id === submitted.roleId) {
-                    return {
-                        ...r,
-                        points: (r.points || 0) + addedPts,
-                        taskCompleted: (r.taskCompleted || 0) + 1
-                    };
-                }
-                return r;
-            });
-
-            await updateDoc(userRef, {
-                roles: updatedRoles,
-                points: userData.points + addedPts,
-                taskCompleted: userData.taskCompleted + 1
-            });            
-        } catch (err) {
-            console.log(err);
+    // Approve a task and give its member the points. Anyone running the role can do this
+    // themselves; a task that wasn't handed in is checked with them first
+    const approve = async (task: Pick<Task, "id" | "title" | "points" | "assignedName">, handedIn: boolean) => {
+        if (approvingId) return;
+        if (!handedIn) {
+            const ok = await confirmDialog(
+                `${task.assignedName} hasn't handed in "${task.title}" yet. Approving it marks it as completed and gives them its ${task.points} point${task.points === 1 ? "" : "s"}.`,
+                { title: "Approve this task?", confirmLabel: "Approve" }
+            );
+            if (!ok) return;
         }
-    }
+        setApprovingId(task.id);
+        try {
+            await approveTask(task.id);
+        } catch (err) {
+            console.error("Error approving task:", err);
+            await alertDialog("Couldn't approve the task. Please try again.", "Not approved");
+        } finally {
+            setApprovingId(null);
+        }
+    };
 
     const declineTask = async (submitted: SubmittedTask) => {
         if (!submitted) return;
@@ -1151,8 +1131,8 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                                 <Chip tone="amber" icon={faInbox}>Submitted {shortDateTime(submitted.submission)}</Chip>
                                             </ChipRow>
                                             <div className="flex gap-2 mt-auto pt-1">
-                                                <Button onClick={() => acceptTask(submitted)} size="full" color="green">Approve</Button>
-                                                <Button onClick={() => declineTask(submitted)} size="full" color="red">Decline</Button>
+                                                <Button onClick={() => approve(submitted, true)} size="full" color="green" disabled={approvingId === submitted.id}>{approvingId === submitted.id ? "Approving..." : "Approve"}</Button>
+                                                <Button onClick={() => declineTask(submitted)} size="full" color="red" disabled={approvingId === submitted.id}>Decline</Button>
                                             </div>
                                         </TaskCard>
                                     </motion.div>
@@ -1213,8 +1193,8 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                         )}
                                         {submission && (
                                             <div className="flex gap-2 mt-auto">
-                                                <Button onClick={() => acceptTask(submission)} size="full" color="green">Approve</Button>
-                                                <Button onClick={() => declineTask(submission)} size="full" color="red">Decline</Button>
+                                                <Button onClick={() => approve(submission, true)} size="full" color="green" disabled={approvingId === submission.id}>{approvingId === submission.id ? "Approving..." : "Approve"}</Button>
+                                                <Button onClick={() => declineTask(submission)} size="full" color="red" disabled={approvingId === submission.id}>Decline</Button>
                                             </div>
                                         )}
                                         {role.taskThreadsEnabled && (
@@ -1270,14 +1250,28 @@ export default function RoleAdminPage({ role, membersWithData, requested } : pro
                                                 </div>
                                             </div>
                                         ) : (
-                                            <div className="flex gap-1 pt-2 mt-auto border-t border-gray-100">
+                                            <div className="mt-auto flex flex-col gap-3">
+                                                {/* Finished without being handed in: approve it for them */}
                                                 {!task.complete && !submission && (
-                                                    <CardAction onClick={() => startEditTask(task)} icon={faPen}>Edit</CardAction>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => approve(task, false)}
+                                                        disabled={approvingId === task.id}
+                                                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-sm font-semibold text-green-700 transition-colors hover:border-green-600 hover:bg-green-600 hover:text-white hover:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 dark:border-green-500/30 dark:bg-green-500/15 dark:text-green-300 dark:hover:bg-green-600 dark:hover:text-white"
+                                                    >
+                                                        <FontAwesomeIcon icon={faCircleCheck} className="text-xs" />
+                                                        {approvingId === task.id ? "Approving..." : "Approve"}
+                                                    </button>
                                                 )}
-                                                {!task.complete && !submission && (
-                                                    <CardAction onClick={() => { setEditTaskId(null); setReassignTaskId(task.id); setReassignTo(""); }} icon={faArrowRightArrowLeft}>Reassign</CardAction>
-                                                )}
-                                                <CardAction onClick={() => removeTask(task)} icon={faTrashCan} danger>Remove</CardAction>
+                                                <div className="flex gap-1 pt-2 border-t border-gray-100">
+                                                    {!task.complete && !submission && (
+                                                        <CardAction onClick={() => startEditTask(task)} icon={faPen}>Edit</CardAction>
+                                                    )}
+                                                    {!task.complete && !submission && (
+                                                        <CardAction onClick={() => { setEditTaskId(null); setReassignTaskId(task.id); setReassignTo(""); }} icon={faArrowRightArrowLeft}>Reassign</CardAction>
+                                                    )}
+                                                    <CardAction onClick={() => removeTask(task)} icon={faTrashCan} danger>Remove</CardAction>
+                                                </div>
                                             </div>
                                         )}
                                     </TaskCard>

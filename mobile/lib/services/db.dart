@@ -567,19 +567,40 @@ class Db {
     'pendingRequests': FieldValue.arrayRemove([uid]),
   });
 
-  static Future<void> approveSubmission(SubmittedTask s) async {
-    await _task(s.id).update({'complete': true, 'deleteAt': _inDays(365)});
-    await _submitted(s.id).update({'complete': true});
+  /// Approves a task, whether its member handed it in or not, and gives them its
+  /// points and a completed task in the role and overall. One transaction, so the
+  /// stats always go with the approval and can't be given twice (kept in sync with
+  /// src/lib/approveTask.ts). Admins and the role's instructors only.
+  static Future<void> approveTask(String taskId) => _db.runTransaction((tx) async {
+    final taskSnap = await tx.get(_task(taskId));
+    final submittedSnap = await tx.get(_submitted(taskId));
+    final waiting = submittedSnap.exists && submittedSnap.data()?['complete'] != true;
 
-    final snap = await _user(s.assignedTo).get();
-    if (!snap.exists) return;
-    final u = UserData.fromDoc(snap);
-    final roles = u.roles
-        .map((r) => r.id == s.roleId ? r.copyWith(points: r.points + s.points, taskCompleted: r.taskCompleted + 1) : r)
-        .map((r) => r.toMap())
-        .toList();
-    await _user(s.assignedTo).update({'roles': roles, 'points': u.points + s.points, 'taskCompleted': u.taskCompleted + 1});
-  }
+    if (!taskSnap.exists) return;
+    final task = Task.fromDoc(taskSnap);
+    if (task.complete) {
+      // Already approved; a leftover submission just leaves the review list
+      if (waiting) tx.update(_submitted(taskId), {'complete': true});
+      return;
+    }
+
+    final points = waiting ? SubmittedTask.fromDoc(submittedSnap).points : task.points;
+    final userSnap = await tx.get(_user(task.assignedTo));
+
+    tx.update(_task(taskId), {'complete': true, 'extensionRequested': false, 'deleteAt': _inDays(365)});
+    if (waiting) tx.update(_submitted(taskId), {'complete': true});
+    // Their account may have been deleted since
+    if (!userSnap.exists) return;
+    final u = UserData.fromDoc(userSnap);
+    tx.update(_user(task.assignedTo), {
+      'roles': [
+        for (final r in u.roles)
+          (r.id == task.roleId ? r.copyWith(points: r.points + points, taskCompleted: r.taskCompleted + 1) : r).toMap(),
+      ],
+      'points': u.points + points,
+      'taskCompleted': u.taskCompleted + 1,
+    });
+  });
 
   /// Declining sends the task back; the third decline closes it for good.
   static Future<void> declineSubmission(SubmittedTask s) async {
